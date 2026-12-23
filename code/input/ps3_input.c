@@ -556,6 +556,14 @@ static void Mouse_Frame(qboolean syncOnly)
         Com_QueueEvent(0, SE_MOUSE, dx, dy, 0, NULL);
 }
 
+#ifndef DREAMCAST
+/* Read by cl_input.c: a connected mouse blocks aim assist, like the Wii U's Nunchuk. */
+qboolean PS3_Input_MouseActive(void)
+{
+    return s_mouse_connected;
+}
+#endif
+
 /* ============================================================ */
 
 /* Can't reuse BTN_CROSS -- those are padData bitfield member names. */
@@ -855,12 +863,46 @@ void PS3_Input_Frame(void)
         goto skip_buttons;
     }
 
+#ifndef DREAMCAST
+    /* L1+R1 (edge-detected): toggle cl_aimAssist, restoring the last non-zero mode.
+     * Releases whichever shoulder was already down and swallows both until let go. */
+    static int aim_combo_held = 0;
+    if (!s_mouse_connected &&
+        btn_cur[PS3_BTN_IDX_L1] && btn_cur[PS3_BTN_IDX_R1] &&
+        (!ps3_btn_prev[PS3_BTN_IDX_L1] || !ps3_btn_prev[PS3_BTN_IDX_R1])) {
+        static int aim_last_mode = 1;
+        int mode = (int)Cvar_VariableValue("cl_aimAssist");
+        if (mode > 0) {
+            aim_last_mode = mode;
+            Cvar_Set("cl_aimAssist", "0");
+            Com_Printf("DISABLED AIM ASSIST\n");
+        } else {
+            Cvar_Set("cl_aimAssist", va("%d", aim_last_mode));
+            Com_Printf("ENABLED AIM ASSIST\n");
+        }
+        PS3_SetRumble(200, 1, 150);
+
+        if (ps3_btn_prev[PS3_BTN_IDX_L1])
+            Com_QueueEvent(0, SE_KEY, q3_key_map[PS3_BTN_IDX_L1], qfalse, 0, NULL);
+        if (ps3_btn_prev[PS3_BTN_IDX_R1])
+            Com_QueueEvent(0, SE_KEY, q3_key_map[PS3_BTN_IDX_R1], qfalse, 0, NULL);
+        aim_combo_held = 1;
+    }
+#endif
+
     for (i = 0; i < NUM_PS3_BUTTONS; i++) {
         /* Digital L2/R2 are handled via the analog-threshold indices 16/17. */
         if (i == 6 || i == 7) continue;
 
         int cur  = btn_cur[i] ? 1 : 0;
         int prev = ps3_btn_prev[i];
+
+#ifndef DREAMCAST
+        if (aim_combo_held && (i == PS3_BTN_IDX_L1 || i == PS3_BTN_IDX_R1)) {
+            ps3_btn_prev[i] = cur;
+            continue;
+        }
+#endif
 
         if (cur != prev) {
             if (i == PS3_BTN_IDX_TRIANGLE && triangle_consumed && cur) {
@@ -895,6 +937,10 @@ void PS3_Input_Frame(void)
         }
         ps3_btn_prev[i] = cur;
     }
+#ifndef DREAMCAST
+    if (!btn_cur[PS3_BTN_IDX_L1] && !btn_cur[PS3_BTN_IDX_R1])
+        aim_combo_held = 0;
+#endif
     skip_buttons:;
 
     {

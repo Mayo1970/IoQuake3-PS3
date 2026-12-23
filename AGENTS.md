@@ -237,8 +237,8 @@ at 64 KB** (`.got` in the linked ELF holds `*(.got .toc)`).
   `ppu-nm build/ioquake3_ps3.elf | grep -c r2off` must be **0**, and
   `ppu-readelf -SW build/ioquake3_ps3.elf | grep ' \.got '` must be < 0x10000.
 - Current `.got` per flavor (release), with the native qagame and cgame where
-  they apply: Q3 0x0F5E0 (2592 B left), TA 0x0F308 (3320), OA 0x0F530 (2768),
-  EF 0x0F2D8 (3368), DC 0x0F590 (2672); `DEBUG=1` adds ~200 B. **Every
+  they apply: Q3 0x0F6D8 (2344 B left), TA 0x0F400 (3072), OA 0x0F628 (2520),
+  EF 0x0F3D0 (3120), DC 0x0F590 (2672); `DEBUG=1` adds ~200 B. **Every
   flavor has under 4 KB left.** A new translation unit anywhere will trip the
   link guard.
 
