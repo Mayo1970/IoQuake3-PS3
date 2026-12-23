@@ -27,7 +27,8 @@ Arena in `baseq3`, not `dcq3`.
    [releases page](https://github.com/Mayo1970/Ioquake3-PS3/releases) and copy
    it to a USB drive. `ioquake3_ps3.pkg` is Quake III Arena; the others have
    `oa`, `ta`, `ef` or `classic` in the name.
-2. Put the game's folder from the table in one of these places:
+2. Copy the folder named in the table, with the game files in it, to one of
+   these places. Team Arena needs both of its folders.
    - **On the PS3's hard disk, by FTP:** in `/dev_hdd0/data/ioq3/`. Create that
      folder first.
    - **On a USB drive:** in a folder named `quake3` at the top level of the
@@ -42,8 +43,9 @@ For ioQuake3, the first file ends up at one of these paths:
 quake3/baseq3/pak0.pk3                  USB drive
 ```
 
-The game looks on the hard disk first. Reinstalling a package keeps your game
-files and settings.
+The game reads the USB drive only if the file it looks for isn't on the hard
+disk, so keep all of its files in one place. Reinstalling a package keeps your
+game files and settings.
 
 ### If it doesn't start
 
@@ -116,9 +118,10 @@ is saved.
 
 ## Split screen
 
-Quake 3 Classic has split screen for up to 4 players in local matches. Connect
-the controllers, start a multiplayer match, and give each controller a player in
-the device menu. Only the first controller can use the button combinations.
+Quake 3 Classic has split screen for up to 4 players in local matches, but not
+in release 2.0. Connect the controllers, start a multiplayer match, and give
+each controller a player in the device menu. Only the first controller can use
+the button combinations.
 
 ## Mods
 

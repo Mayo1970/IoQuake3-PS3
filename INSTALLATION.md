@@ -6,9 +6,9 @@ files from your Dreamcast disc, and covers a wrong game name or missing intro.
 
 ## Game files
 
-Put the files in `/dev_hdd0/data/ioq3/` on the PS3's hard disk, or in a folder
-named `quake3` at the top level of a USB drive. Copy the `.pk3` files from your
-own install or disc; the [README](README.md) has links to the games.
+The paths below start in `/dev_hdd0/data/ioq3/` on the PS3's hard disk, or in a
+folder named `quake3` at the top level of a USB drive. Copy the `.pk3` files
+from your own install or disc; the [README](README.md) has links to the games.
 
 | Package | Files |
 |---|---|
@@ -18,15 +18,16 @@ own install or disc; the [README](README.md) has links to the games.
 | **Elite Force** | `baseEF/pak0.pk3` and the other `.pk3` files from Elite Force's `baseEF` |
 | **Quake 3 Classic** | The `dcq3` folder, [made from your own disc](#quake-3-classic-dreamcast). Release 2.0 needs `baseq3/pak0.pk3` to `baseq3/pak2.pk3` instead |
 
-Keep all of a game's files in one place. A game that finds its files on the hard
-disk doesn't read the USB drive.
+Keep all of a game's files in one place. Each game looks for
+[one file](README.md#if-it-doesnt-start), and if that file is on the hard disk,
+the game doesn't read the USB drive.
 
 ## Quake 3 Classic (Dreamcast)
 
-**Release 2.0 doesn't use these files.** Its Quake 3 Classic is an older version
-that needs `pak0.pk3` to `pak2.pk3` from Quake III Arena in `baseq3`. A later
-package replaces it and needs `dcq3` instead. Don't delete `baseq3` if you also
-use ioQuake3 or Team Arena.
+**Release 2.0 doesn't use the `dcq3` folder.** Its Quake 3 Classic is an older
+version that needs `pak0.pk3` to `pak2.pk3` from Quake III Arena in `baseq3`. A
+later package replaces it and needs `dcq3` instead. Don't delete `baseq3` if you
+also use ioQuake3 or Team Arena.
 
 **What you need:** the US release (`MK-51061`, V0.800) as a **GDI** image: one
 `.gdi` file and all of its track files (`.bin` and `.raw`). CDI and CHD images
@@ -61,8 +62,11 @@ and a checkout of this repository:
 python code/dc/tools/dc_extract.py path/to/disc.gdi dcq3
 ```
 
-The script writes 231 `.pk3` files. To merge them into one `pak0.pk3`, which is
-optional, give a second folder outside the first:
+The script writes 231 `.pk3` files. Copy the `dcq3` folder to the PS3 as in
+step 6.
+
+You can merge the `.pk3` files into one `pak0.pk3` first. This is optional. Run
+a second script and give it an output folder outside the first:
 
 ```bash
 python code/dc/tools/dc_merge_paks.py dcq3 merged/dcq3
@@ -78,7 +82,7 @@ Then copy `merged/dcq3` to the PS3 instead of the first folder.
 **The game shows the wrong name, skips its intro or misbehaves in another way:**
 this can happen after you switch between games, because an old config file can
 override the correct defaults. Quit the game, then delete its config file from
-the game's folder:
+`/dev_hdd0/data/ioq3/` on the hard disk or `quake3` on the USB drive:
 
 | Package | Config file |
 |---|---|
@@ -88,4 +92,6 @@ the game's folder:
 | **Elite Force** | `baseEF/efconfig.cfg` |
 | **Quake 3 Classic** | `dcq3/q3config.cfg`, or `baseq3/q3config.cfg` in release 2.0 |
 
-This also resets the settings and buttons saved in that file.
+This also resets the settings and buttons saved in that file. ioQuake3 and
+release 2.0's Quake 3 Classic share `baseq3/q3config.cfg`, so deleting it resets
+both.
