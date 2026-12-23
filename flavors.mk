@@ -44,7 +44,7 @@ else ifeq ($(DC),1)
   FLAVOR        := dc
   TITLE         := Quake 3 Classic
   TITLE_ID      := IOQCPS301
-  TARGET        := ioquake3_dc_ps3
+  TARGET        := ioquake3_classic_ps3
   BUILD         := build_dc
   DEFINES_EXTRA := -DDREAMCAST -DUSE_SPLITSCREEN -DCLASSIC -DLEGACY_PROTOCOL
   ICON0_SUBDIR  := qc

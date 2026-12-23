@@ -1,87 +1,32 @@
 # Installation
 
-This port produces **five separate PS3 packages** from one source tree. Each
-is a standalone game/EBOOT with its own TITLE_ID — install only the ones you
-want. None of them include the copyrighted game data; you provide your own
-game files, bought legally, and FTP them to the console.
+To install a package, follow [Install in the README](README.md#install). This
+page lists the files each game needs, shows how to make the Quake 3 Classic
+files from your Dreamcast disc, and covers a wrong game name or missing intro.
 
-## What each build is
+## Game files
 
-| Build | What it is | Notable features |
-|---|---|---|
-| **ioQuake3** | Quake III Arena | Full gameplay, bots, online/LAN multiplayer, mods via `fs_game` |
-| **Open Arena** | Free/open Q3A-compatible game | Same engine features, uses free OA game data — no retail purchase needed |
-| **Team Arena** | Q3A + the *Team Arena* mission pack | Adds TA's extra weapons/vehicles/game modes on top of ioQuake3 |
-| **Quake 3 Classic** | The Dreamcast version of Quake III Arena | Dreamcast maps, menus, music and movies; online play with Dreamcast consoles; split screen for up to 4 players |
-| **Elite Force** | Star Trek Voyager: Elite Force multiplayer | Retail EF holomatch gameplay |
+Put the files in `/dev_hdd0/data/ioq3/` on the PS3's hard disk, or in a folder
+named `quake3` at the top level of a USB drive. Copy the `.pk3` files from your
+own install or disc; the [README](README.md) has links to the games.
 
-## Where to get the required files
+| Package | Files |
+|---|---|
+| **ioQuake3** | `baseq3/pak0.pk3` to `baseq3/pak8.pk3` |
+| **Open Arena** | `baseoa/pak0.pk3` and Open Arena's other `.pk3` files; it doesn't need `baseq3` |
+| **Team Arena** | `baseq3/pak0.pk3` to `baseq3/pak8.pk3`, and `missionpack/pak0.pk3` to `missionpack/pak3.pk3` |
+| **Elite Force** | `baseEF/pak0.pk3` and the other `.pk3` files from Elite Force's `baseEF` |
+| **Quake 3 Classic** | The `dcq3` folder, [made from your own disc](#quake-3-classic-dreamcast). Release 2.0 needs `baseq3/pak0.pk3` to `baseq3/pak2.pk3` instead |
 
-Buy the base game(s) legally, then copy the `.pk3` files from your
-install/disc into the paths below.
-
-- **Quake III Arena** (needed for ioQuake3 and Team Arena): [Here](https://www.gog.com/en/game/quake_iii_arena)
-- **Open Arena** [Here](https://openarena.ws/)
-- **Star Trek Voyager: Elite Force** (needed for Elite Force only): [Here](https://www.gog.com/en/game/star_trek_voyager_elite_force)
-- **Quake III Arena for Dreamcast** (needed for Quake 3 Classic only): your own US disc, converted with the [Dreamcast data converter](https://mayo1970.github.io/ioq3-dc/). See [Quake 3 Classic](#quake-3-classic-dreamcast).
-
----
-
-## Common layout
-
-Every build FTPs its EBOOT to its own TITLE_ID folder under
-`/dev_hdd0/game/`, but all builds share one game-data root,
-`/dev_hdd0/data/ioq3/`, so reinstalling a PKG never wipes your paks or config.
-
-```
-/dev_hdd0/game/<TITLE_ID>/USRDIR/EBOOT.BIN   (+ PARAM.SFO, ICON0.PNG one level up)
-/dev_hdd0/data/ioq3/<game dir(s) below>
-```
-
-USB fallback: `/dev_usb000/quake3/<gamedir>/` is also probed if the
-HDD path is missing.
-
-Create `/dev_hdd0/data/ioq3/` via FTP before first boot.
-
----
-
-## ioQuake3 (Q3A)
-
-TITLE_ID: `IOQ3PS300`
-
-Copy your Quake III Arena `baseq3` paks:
-
-```
-/dev_hdd0/data/ioq3/baseq3/pak0.pk3 … pak8.pk3
-```
-
-## Open Arena
-
-TITLE_ID: `IOOAPS300`
-
-Copy Open Arena's paks — no `baseq3` needed:
-
-```
-/dev_hdd0/data/ioq3/baseoa/pak0.pk3 …
-```
-
-## Team Arena
-
-TITLE_ID: `IOTAPS300`
-
-Needs **both** Q3A's `baseq3` and Team Arena's `missionpack`:
-
-```
-/dev_hdd0/data/ioq3/baseq3/pak0.pk3 … pak8.pk3
-/dev_hdd0/data/ioq3/missionpack/pak0.pk3 … pak3.pk3
-```
+Keep all of a game's files in one place. A game that finds its files on the hard
+disk doesn't read the USB drive.
 
 ## Quake 3 Classic (Dreamcast)
 
-TITLE_ID: `IOQCPS301`
-
-This build uses the files of the Dreamcast disc, not the PC `.pk3` files. You
-make them from an image of your own disc.
+**Release 2.0 doesn't use these files.** Its Quake 3 Classic is an older version
+that needs `pak0.pk3` to `pak2.pk3` from Quake III Arena in `baseq3`. A later
+package replaces it and needs `dcq3` instead. Don't delete `baseq3` if you also
+use ioQuake3 or Team Arena.
 
 **What you need:** the US release (`MK-51061`, V0.800) as a **GDI** image: one
 `.gdi` file and all of its track files (`.bin` and `.raw`). CDI and CHD images
@@ -94,10 +39,11 @@ do not work.
 3. Click **Convert** and wait. This can take a minute.
 4. Click **Download dcq3.zip**.
 5. Unzip the file on your computer. You get a folder named `dcq3`.
-6. FTP the whole `dcq3` folder to `/dev_hdd0/data/ioq3/`. Ignore step 4 on the
-   page ("Add it to the game"): it is for the PC version.
+6. Copy the whole `dcq3` folder to `/dev_hdd0/data/ioq3/` by FTP, or into the
+   `quake3` folder on a USB drive. Ignore step 4 on the converter's page ("Add
+   it to the game"): it is for the PC version.
 
-The result must look like this:
+On the hard disk, the result must look like this:
 
 ```
 /dev_hdd0/data/ioq3/dcq3/default.cfg
@@ -106,39 +52,40 @@ The result must look like this:
 /dev_hdd0/data/ioq3/dcq3/video/
 ```
 
-You can also put the folder on a USB drive, as `quake3/dcq3`.
+### On the command line
 
-**If you used an older Quake 3 Classic:** the new PKG replaces it. The old one
-used `baseq3`; this one needs `dcq3`. ioQuake3 and Team Arena still need
-`baseq3`, so do not delete it if you use them.
+You can make a `dcq3` folder without the browser. You need Python 3.10 or later
+and a checkout of this repository:
 
-## Elite Force
-
-TITLE_ID: `IOEFPS300`
-
-Copy your Elite Force retail `baseEF` paks:
-
+```bash
+python code/dc/tools/dc_extract.py path/to/disc.gdi dcq3
 ```
-/dev_hdd0/data/ioq3/baseEF/pak0.pk3 …
+
+The script writes 231 `.pk3` files. To merge them into one `pak0.pk3`, which is
+optional, give a second folder outside the first:
+
+```bash
+python code/dc/tools/dc_merge_paks.py dcq3 merged/dcq3
 ```
----
 
-## Installing a PKG
-
-Every [release](https://github.com/Mayo1970/Ioquake3-PS3/releases) already
-includes a prebuilt `.pkg` for each build — no need to compile anything
-yourself.
-
-1. Download the `.pkg` for the build you want from the release.
-2. Copy it to a USB drive.
-3. Install via Package Manager on your CFW/HEN PS3.
-4. FTP the matching game data from the sections above into
-   `/dev_hdd0/data/ioq3/`.
-5. Refresh the XMB game list.
+Then copy `merged/dcq3` to the PS3 instead of the first folder.
 
 ## Troubleshooting
 
-If a build misbehaves after switching between builds (wrong game name,
-missing intro video, etc.), delete that build's config file on the PS3
-(`q3config.cfg` / `oaconfig.cfg` / `teamarenaconfig.cfg` / `efconfig.cfg`) —
-a stale config can override the correct defaults.
+**The game doesn't start:** check its files against
+[the README's list](README.md#if-it-doesnt-start).
+
+**The game shows the wrong name, skips its intro or misbehaves in another way:**
+this can happen after you switch between games, because an old config file can
+override the correct defaults. Quit the game, then delete its config file from
+the game's folder:
+
+| Package | Config file |
+|---|---|
+| **ioQuake3** | `baseq3/q3config.cfg` |
+| **Open Arena** | `baseoa/oaconfig.cfg` |
+| **Team Arena** | `missionpack/q3config.cfg` |
+| **Elite Force** | `baseEF/efconfig.cfg` |
+| **Quake 3 Classic** | `dcq3/q3config.cfg`, or `baseq3/q3config.cfg` in release 2.0 |
+
+This also resets the settings and buttons saved in that file.
