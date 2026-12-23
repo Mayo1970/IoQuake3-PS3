@@ -1206,6 +1206,10 @@ void CL_ParseBinding( int key, qboolean down, unsigned time )
 		return;
 	if( !keys[key].binding || !keys[key].binding[0] )
 		return;
+#ifdef USE_SPLITSCREEN
+	if( cl_deviceIdle )
+		return;
+#endif
 	Q_strncpyz( buf, keys[key].binding, sizeof( buf ) );
 
 	// run all bind commands if console, ui, etc aren't reading keys
@@ -1230,6 +1234,10 @@ void CL_ParseBinding( int key, qboolean down, unsigned time )
 				char cmd[1024];
 				Com_sprintf( cmd, sizeof( cmd ), "%c%s %d %d\n",
 					( down ) ? '+' : '-', p + 1, key, time );
+#ifdef USE_SPLITSCREEN
+				if ( cl_numLocals > 1 )
+					Cbuf_AddText( va( "local %d ", CL_LocalSlot() ) );
+#endif
 				Cbuf_AddText( cmd );
 			}
 		}
@@ -1237,6 +1245,10 @@ void CL_ParseBinding( int key, qboolean down, unsigned time )
 		{
 			// normal commands only execute on key press
 			if ( allCommands || CL_BindUICommand( p ) ) {
+#ifdef USE_SPLITSCREEN
+				if ( cl_numLocals > 1 )
+					Cbuf_AddText( va( "local %d ", CL_LocalSlot() ) );
+#endif
 				Cbuf_AddText( p );
 				Cbuf_AddText( "\n" );
 			}
@@ -1292,6 +1304,14 @@ void CL_KeyDownEvent( int key, unsigned time )
 		}
 	}
 
+#ifdef DREAMCAST
+	// any gamepad button skips a movie, but not the sticks and triggers
+	if ( clc.state == CA_CINEMATIC && Key_GetCatcher( ) == 0 && key >= K_PAD0_A && key <= K_PAD3_LAST
+		&& ( key >= K_PAD1_A ? ( key - K_PAD1_A ) % PAD_NUM_KEYS : key - K_PAD0_A ) <= K_PAD0_DPAD_RIGHT - K_PAD0_A ) {
+		key = K_ESCAPE;
+	}
+#endif
+
 	// escape is always handled special
 	if ( key == K_ESCAPE ) {
 		if ( Key_GetCatcher( ) & KEYCATCH_MESSAGE ) {
@@ -1311,8 +1331,19 @@ void CL_KeyDownEvent( int key, unsigned time )
 
 		if ( !( Key_GetCatcher( ) & KEYCATCH_UI ) ) {
 			if ( clc.state == CA_ACTIVE && !clc.demoplaying ) {
+#ifdef DREAMCAST
+				cl_menuLocal = cl_local;
+				VM_Call( uivm, UI_SET_ACTIVE_MENU, UIMENU_INGAME, CL_LocalSlot() );
+#else
 				VM_Call( uivm, UI_SET_ACTIVE_MENU, UIMENU_INGAME );
+#endif
 			}
+#ifdef DREAMCAST
+			else if ( clc.state == CA_CINEMATIC ) {
+				// the menu opens in the next frame if no other movie follows
+				CL_Disconnect_f();
+			}
+#endif
 			else if ( clc.state != CA_DISCONNECTED ) {
 				CL_Disconnect_f();
 				S_StopAllSounds();
@@ -1327,6 +1358,18 @@ void CL_KeyDownEvent( int key, unsigned time )
 #endif
 		return;
 	}
+
+#ifdef USE_SPLITSCREEN
+	// as on the Dreamcast, START opens the menu of its player
+	if ( ( key == K_PAD0_START || ( key >= K_PAD1_A && key <= K_PAD3_LAST
+			&& ( key - K_PAD1_A ) % PAD_NUM_KEYS == K_PAD0_START - K_PAD0_A ) )
+		&& ( !keys[key].binding || !keys[key].binding[0] ) && !cl_deviceIdle
+		&& clc.state == CA_ACTIVE && !clc.demoplaying && Key_GetCatcher( ) == 0 ) {
+		cl_menuLocal = cl_local;
+		VM_Call( uivm, UI_SET_ACTIVE_MENU, UIMENU_INGAME, CL_LocalSlot() );
+		return;
+	}
+#endif
 
 	// send the bound action
 	CL_ParseBinding( key, qtrue, time );
@@ -1397,10 +1440,20 @@ Called by the system for both key up and key down events
 ===================
 */
 void CL_KeyEvent (int key, qboolean down, unsigned time) {
+#ifdef USE_SPLITSCREEN
+	int			local = cl_local;
+	qboolean	idle = cl_deviceIdle;
+
+	CL_SetDevice( CL_KeyDevice( key ) );
+#endif
 	if( down )
 		CL_KeyDownEvent( key, time );
 	else
 		CL_KeyUpEvent( key, time );
+#ifdef USE_SPLITSCREEN
+	cl_deviceIdle = idle;
+	CL_SetLocal( local );
+#endif
 }
 
 /*

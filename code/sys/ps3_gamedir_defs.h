@@ -6,7 +6,11 @@
 #ifndef __PS3_GAMEDIR_DEFS_H
 #define __PS3_GAMEDIR_DEFS_H
 
-#if defined(STANDALONETA)
+#if defined(DREAMCAST)
+#  define PS3_GAMEDIR       "dcq3"
+#  define PS3_LOG_SUFFIX    "log_dc.txt"
+#  define PS3_TITLE         "quake3-dreamcast-PS3"
+#elif defined(STANDALONETA)
 #  define PS3_GAMEDIR       "missionpack"
 #  define PS3_LOG_SUFFIX    "log_ta.txt"
 #  define PS3_TITLE         "teamarena-PS3"

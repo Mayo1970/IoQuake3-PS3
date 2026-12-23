@@ -298,8 +298,19 @@ typedef enum {
 	// Pseudo-key that brings the console down
 	K_CONSOLE,
 
+#ifdef DREAMCAST
+	// Gamepads 2-4 repeat the K_PAD0 range; the Dreamcast ui names them
+	K_PAD1_A,
+	K_PAD3_LAST = K_PAD1_A + 3 * ( K_PAD0_TOUCHPAD - K_PAD0_A + 1 ) - 1,
+#endif
+
 	MAX_KEYS
 } keyNum_t;
+
+#ifdef DREAMCAST
+#define PAD_NUM_KEYS	( K_PAD0_TOUCHPAD - K_PAD0_A + 1 )
+#define PAD_KEY( key, pad )	( (pad) ? K_PAD1_A + ( (pad) - 1 ) * PAD_NUM_KEYS + (key) - K_PAD0_A : (key) )
+#endif
 
 // MAX_KEYS replaces K_LAST_KEY, however some mods may have used K_LAST_KEY
 // in detecting binds, so we leave it defined to the old hardcoded value

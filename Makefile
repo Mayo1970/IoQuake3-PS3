@@ -1,5 +1,5 @@
 # ioquake3-PS3 Makefile, needs PS3DEV (and PSL1GHT, default PS3DEV). make [pkg|self|install|clean|all-flavors];
-# flavor: ta/oa/classic/ef or TA=1 OA=1 CLASSIC=1 EF=1, DEBUG=1 for logs; dirs build/ build_ta/ build_oa/ build_qc/ build_ef/
+# flavor: ta/oa/classic/ef/dc or TA=1 OA=1 CLASSIC=1 EF=1 DC=1, DEBUG=1 for logs; dirs build/ build_{ta,oa,qc,ef,dc}/
 
 ifeq ($(strip $(PS3DEV)),)
   $(error "Set PS3DEV in your environment. export PS3DEV=/usr/local/ps3dev")
@@ -152,6 +152,13 @@ IOQ3_SRCS := \
   code/renderercommon/tr_image_tga.c \
   code/renderercommon/tr_noise.c
 
+ifeq ($(FLAVOR),dc)
+IOQ3_SRCS += code/client/snd_codec_adp.c code/client/cl_split.c code/client/cl_sfd.c code/thirdparty/pl_mpeg/pl_mpeg.c
+endif
+
+# DC-only objects: their own TOC block, because the main TOC is almost full (see --no-multi-toc)
+$(BUILD)/code/client/cl_split.o $(BUILD)/code/client/cl_sfd.o $(BUILD)/code/thirdparty/pl_mpeg/pl_mpeg.o: CFLAGS += -mminimal-toc
+
 #--- PS3 port source files --------------------------------------------------------
 PS3_SRCS := \
   code/sys/ps3_main.c \
@@ -249,6 +256,10 @@ IOQ3_OGG_SRCS := \
 #--- Compiler flags ---------------------------------------------------------------
 ifeq ($(DEBUG),1)
   DEBUG_FLAG := -DPS3_DEBUG -g
+  # UDPLOG=<PC address>: also send the log to UDP port 18194
+  ifneq ($(UDPLOG),)
+    DEBUG_FLAG += -DPS3_UDPLOG=\"$(UDPLOG)\"
+  endif
 else
   DEBUG_FLAG :=
 endif
@@ -317,8 +328,14 @@ endif
 
 #--- Linked-in native qagame (vm_game 0): Q3/TA build code/game (TA -DMISSIONPACK), OA its code/oa/.
 # Not EF (no Holomatch game source; ioEF ships Q3's) or Classic (proto-43 matches neither).
+# DC builds game, cgame and ui from code/dc/, and its disc has no QVM to fall back to, so there is no =0.
 ifneq ($(filter $(FLAVOR),q3 ta oa),)
   NATIVE_GAME ?= 1
+endif
+ifeq ($(FLAVOR),dc)
+  override NATIVE_GAME := 1
+  override NATIVE_CGAME := 1
+  NATIVE_UI := 1
 endif
 
 ifeq ($(NATIVE_GAME),1)
@@ -367,6 +384,13 @@ GAME_SRCS := \
   code/oa/code/game/g_weapon.c \
   code/oa/code/qcommon/q_math.c \
   code/oa/code/qcommon/q_shared.c
+else ifeq ($(FLAVOR),dc)
+GAME_SRCS := \
+  $(wildcard code/dc/game/*.c) \
+  code/dc/shared/dc_info.c \
+  code/game/g_syscalls.c \
+  code/qcommon/q_math.c \
+  code/qcommon/q_shared.c
 else
 GAME_SRCS := \
   code/game/g_main.c \
@@ -414,6 +438,9 @@ GAME_CFLAGS := $(CFLAGS) -DQAGAME -fno-common -mminimal-toc
 ifeq ($(FLAVOR),ta)
 GAME_CFLAGS += -DMISSIONPACK
 endif
+ifeq ($(FLAVOR),dc)
+GAME_CFLAGS += -fno-strict-aliasing
+endif
 GAME_OBJS   := $(patsubst %.c,$(BUILD)/qagame/%.o,$(GAME_SRCS))
 GAME_LDS    := code/sys/ps3_qagame.ld
 GAME_NATIVE_OBJ := $(BUILD)/qagame_native.o
@@ -455,6 +482,17 @@ CGAME_SRCS := \
   code/oa/code/cgame/cg_weapons.c \
   code/oa/code/qcommon/q_math.c \
   code/oa/code/qcommon/q_shared.c
+else ifeq ($(FLAVOR),dc)
+CGAME_SRCS := \
+  $(wildcard code/dc/cgame/*.c) \
+  code/dc/shared/dc_draw.c \
+  code/dc/game/bg_itemlist.c \
+  code/dc/game/bg_misc.c \
+  code/dc/game/bg_pmove.c \
+  code/dc/game/bg_slidemove.c \
+  code/cgame/cg_syscalls.c \
+  code/qcommon/q_math.c \
+  code/qcommon/q_shared.c
 else
 CGAME_SRCS := \
   code/cgame/cg_main.c \
@@ -494,9 +532,31 @@ CGAME_CFLAGS := $(CFLAGS) -DCGAME -fno-common -mminimal-toc
 ifeq ($(FLAVOR),ta)
 CGAME_CFLAGS += -DMISSIONPACK
 endif
+ifeq ($(FLAVOR),dc)
+CGAME_CFLAGS += -fno-strict-aliasing
+endif
 CGAME_OBJS   := $(patsubst %.c,$(BUILD)/cgame/%.o,$(CGAME_SRCS))
 CGAME_LDS    := code/sys/ps3_cgame.ld
 CGAME_NATIVE_OBJ := $(BUILD)/cgame_native.o
+endif
+
+#--- Linked-in native ui, DC only
+ifeq ($(NATIVE_UI),1)
+UI_SRCS := \
+  $(wildcard code/dc/ui/*.c) \
+  code/dc/shared/dc_draw.c \
+  code/dc/shared/dc_info.c \
+  code/dc/game/bg_itemlist.c \
+  code/ui/ui_syscalls.c \
+  code/qcommon/q_math.c \
+  code/qcommon/q_shared.c
+
+CFLAGS     += -DPS3_NATIVE_UI
+CFLAGS_VMX += -DPS3_NATIVE_UI
+UI_CFLAGS := $(CFLAGS) -DUI -fno-common -mminimal-toc -fno-strict-aliasing
+UI_OBJS   := $(patsubst %.c,$(BUILD)/ui/%.o,$(UI_SRCS))
+UI_LDS    := code/sys/ps3_ui.ld
+UI_NATIVE_OBJ := $(BUILD)/ui_native.o
 endif
 
 # --no-multi-toc: small-model only, so a .got over 64 KB makes ld split the TOC with r2off stubs, which
@@ -530,7 +590,7 @@ prebuild:
 	@test -f $(ZLIB_DIR)/zconf.h && cp $(ZLIB_DIR)/zconf.h $(ZCONF_H_COPY) || true
 
 #--- Link -------------------------------------------------------------------------
-$(BUILD)/$(TARGET).elf: prebuild $(ASM_OBJS) $(OBJS) $(GAME_NATIVE_OBJ) $(CGAME_NATIVE_OBJ)
+$(BUILD)/$(TARGET).elf: prebuild $(ASM_OBJS) $(OBJS) $(GAME_NATIVE_OBJ) $(CGAME_NATIVE_OBJ) $(UI_NATIVE_OBJ)
 	@echo "Linking $@"
 	$(LD) $(CFLAGS) $(LDFLAGS) $(filter %.o,$^) $(LIBS) -o $@
 
@@ -571,6 +631,24 @@ $(CGAME_NATIVE_OBJ): $(CGAME_OBJS) $(CGAME_LDS)
 	  $(BUILD)/cgame_renamed.o $@
 endif
 
+ifeq ($(NATIVE_UI),1)
+$(BUILD)/ui/%.o: %.c
+	@mkdir -p $(dir $@)
+	@echo "CC $< [ui]"
+	@$(CC) $(UI_CFLAGS) -c $< -o $@
+
+# Same partial link and symbol hiding as the qagame blob
+$(UI_NATIVE_OBJ): $(UI_OBJS) $(UI_LDS)
+	@echo "LD $@ [ui]"
+	@$(PREFIX)ld -r -T $(UI_LDS) $(UI_OBJS) -o $(BUILD)/ui_partial.o
+	@$(OBJCOPY) --redefine-sym dllEntry=ui_dllEntry --redefine-sym vmMain=ui_vmMain \
+	  $(BUILD)/ui_partial.o $(BUILD)/ui_renamed.o
+	@$(OBJCOPY) -G ui_dllEntry -G ui_vmMain \
+	  -G __ui_data_start -G __ui_data_end \
+	  -G __ui_bss_start -G __ui_bss_end \
+	  $(BUILD)/ui_renamed.o $@
+endif
+
 #--- Assembly files: must NOT use $(CFLAGS) ---------------------------------------
 ASFLAGS := -mno-altivec
 
@@ -606,6 +684,8 @@ ifeq ($(TA),1)
 PS3_MAIN_EMBEDDED_DEPS := $(BUILD)/pak9_ps3_embedded.h $(BUILD)/pak4_ps3_embedded.h
 else ifeq ($(CLASSIC),1)
 PS3_MAIN_EMBEDDED_DEPS := $(BUILD)/zpack_classic_embedded.h
+else ifeq ($(DC),1)
+PS3_MAIN_EMBEDDED_DEPS :=
 else ifeq ($(EF),1)
 PS3_MAIN_EMBEDDED_DEPS :=
 else ifeq ($(RA),1)
@@ -680,6 +760,6 @@ pkg: $(BUILD)/$(TARGET).elf
 
 #--- Clean -- wipes all flavor build dirs -----------------------------------------
 clean:
-	@rm -rf build/ build_oa/ build_ta/ build_qc/ build_ef/
+	@rm -rf build/ build_oa/ build_ta/ build_qc/ build_ef/ build_dc/
 	@rm -f $(ZLIB_H_COPY) $(ZCONF_H_COPY)
 	@echo "Cleaned."

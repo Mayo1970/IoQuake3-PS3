@@ -50,7 +50,8 @@ enum {
 	PVR_IMAGE_TYPE_VQ = 3,
 	PVR_IMAGE_TYPE_VQ_MM = 4,
 	PVR_IMAGE_TYPE_RECTANGULAR = 9,
-	PVR_IMAGE_TYPE_RECTANGULAR_MM = 10
+	PVR_IMAGE_TYPE_RECTANGULAR_MM = 10,
+	PVR_IMAGE_TYPE_SMALL_VQ_MM = 17
 };
 
 static int log2approx(int x)
@@ -107,11 +108,11 @@ static int pvr_detwiddle(int x, int y, int w, int h)
 static unsigned int argb1555_to_rgba8888(unsigned short color)
 {
 	unsigned char r, g, b, a;
-	r = ((color >> 10) & 31) << 4;
-	g = ((color >> 5) & 31) << 4;
-	b = ((color >> 0) & 31) << 4;
+	r = ((color >> 10) & 31) << 3;
+	g = ((color >> 5) & 31) << 3;
+	b = ((color >> 0) & 31) << 3;
 	a = ((color >> 15) & 1) * 255;
-	return (a << 24) | (b << 16) | (g << 8) | r;
+	return LittleLong((a << 24) | (b << 16) | (g << 8) | r);
 }
 
 static unsigned int rgb565_to_rgba8888(unsigned short color)
@@ -121,7 +122,7 @@ static unsigned int rgb565_to_rgba8888(unsigned short color)
 	g = ((color >> 5) & 63) << 2;
 	b = ((color >> 0) & 31) << 3;
 	a = 255;
-	return (a << 24) | (b << 16) | (g << 8) | r;
+	return LittleLong((a << 24) | (b << 16) | (g << 8) | r);
 }
 
 static unsigned int argb4444_to_rgba8888(unsigned short color)
@@ -130,8 +131,8 @@ static unsigned int argb4444_to_rgba8888(unsigned short color)
 	r = ((color >> 8) & 15) << 4;
 	g = ((color >> 4) & 15) << 4;
 	b = ((color >> 0) & 15) << 4;
-	a = ((color >> 12) & 15) | 0xF;
-	return (a << 24) | (b << 16) | (g << 8) | r;
+	a = ((color >> 12) & 15) * 17;
+	return LittleLong((a << 24) | (b << 16) | (g << 8) | r);
 }
 
 static int mm_offset(int w)
@@ -204,7 +205,7 @@ static byte *decode(pvr_t *pvr, int offset, qboolean detwiddle, pvr_pixel_func_t
 				return NULL;
 			}
 
-			color = *(unsigned short *)(((byte *)(pvr + 1)) + ofs);
+			color = LittleShort(*(unsigned short *)(((byte *)(pvr + 1)) + ofs));
 
 			rgba32[y * pvr->width + x] = pixel_func(color);
 		}
@@ -252,10 +253,10 @@ static byte *decode_vq(pvr_t *pvr, int offset, qboolean detwiddle, pvr_pixel_fun
 			c = ((y * 2) + 0) * pvr->width + ((x * 2) + 1);
 			d = ((y * 2) + 1) * pvr->width + ((x * 2) + 1);
 
-			rgba32[a] = pixel_func(colors[0]);
-			rgba32[b] = pixel_func(colors[1]);
-			rgba32[c] = pixel_func(colors[2]);
-			rgba32[d] = pixel_func(colors[3]);
+			rgba32[a] = pixel_func(LittleShort(colors[0]));
+			rgba32[b] = pixel_func(LittleShort(colors[1]));
+			rgba32[c] = pixel_func(LittleShort(colors[2]));
+			rgba32[d] = pixel_func(LittleShort(colors[3]));
 		}
 	}
 
@@ -353,6 +354,14 @@ void R_LoadPVR(const char *name, byte **pic, int *width, int *height)
 		case PVR_IMAGE_TYPE_VQ_MM:
 		{
 			ret = decode_mm(pvr, decode_vq, pixel_func, qtrue, qtrue);
+			break;
+		}
+		case PVR_IMAGE_TYPE_SMALL_VQ_MM:
+		{
+			// the code book is shorter than the 256 entries that decode_vq skips
+			int entries = pvr->width <= 16 ? 16 : pvr->width == 32 ? 64 : pvr->width == 64 ? 128 : 256;
+
+			ret = decode_vq(pvr, mm_offset_vq(pvr->width) - (256 - entries) * 8, qtrue, pixel_func);
 			break;
 		}
 		case PVR_IMAGE_TYPE_RECTANGULAR:

@@ -94,9 +94,18 @@ void SND_setup(void) {
 	Com_Printf("SND_setup: requesting %i KB (com_soundMegs %i, PS3 cap %i)\n",
 	           (int)((scs*sizeof(sndBuffer))/1024), cv->integer,
 	           PS3_MAX_COMSOUNDMEGS);
-#endif
 
+	// Kept for the whole session: after a game restart the pool has no free block of this size.
+	static int	bufferChunks;
+
+	if (!buffer) {
+		buffer = malloc(scs*sizeof(sndBuffer) );
+		bufferChunks = scs;
+	}
+	scs = bufferChunks;
+#else
 	buffer = malloc(scs*sizeof(sndBuffer) );
+#endif
 #ifdef __PS3__
 	/* Upstream walks the list unconditionally; a NULL here is a wild write. */
 	if (!buffer)
@@ -122,7 +131,9 @@ void SND_setup(void) {
 void SND_shutdown(void)
 {
 		free(sfxScratchBuffer);
+#ifndef __PS3__
 		free(buffer);
+#endif
 }
 
 /*

@@ -136,6 +136,10 @@ void S_CodecInit(void)
 	S_CodecRegister(&mp3_codec);
 #endif
 
+#ifdef DREAMCAST
+	S_CodecRegister(&adp_codec);
+#endif
+
 // Register wav codec last so that it is always tried first when a file extension was not found
 	S_CodecRegister(&wav_codec);
 }

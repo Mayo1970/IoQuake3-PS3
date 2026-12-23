@@ -556,7 +556,10 @@ void CL_ParseGamestate( msg_t *msg ) {
 		Q_strncpyz(cl_oldGame, oldGame, sizeof(cl_oldGame));
 	}
 
+	NETLOG( "gamestate, map %s, fs_game '%s', feed %d\n", Info_ValueForKey( cl.gameState.stringData
+		+ cl.gameState.stringOffsets[CS_SERVERINFO], "mapname" ), Cvar_VariableString( "fs_game" ), clc.checksumFeed );
 	FS_ConditionalRestart(clc.checksumFeed, qfalse);
+	NETLOG( "file system ready\n" );
 
 	// This used to call CL_StartHunkUsers, but now we enter the download state before loading the
 	// cgame

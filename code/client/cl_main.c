@@ -126,8 +126,10 @@ cvar_t	*cl_consoleKeys;
 
 cvar_t	*cl_rate;
 
+#ifndef USE_SPLITSCREEN
 clientActive_t		cl;
 clientConnection_t	clc;
+#endif
 clientStatic_t		cls;
 vm_t				*cgvm;
 
@@ -1358,6 +1360,9 @@ void CL_MapLoading( void ) {
 		Com_Memset( clc.serverMessage, 0, sizeof( clc.serverMessage ) );
 		Com_Memset( &cl.gameState, 0, sizeof( cl.gameState ) );
 		clc.lastPacketSentTime = -9999;
+#ifdef USE_SPLITSCREEN
+		CL_SplitMapLoading();
+#endif
 		SCR_UpdateScreen();
 	} else {
 		// clear nextmap so the cinematic shutdown doesn't execute it
@@ -1371,6 +1376,9 @@ void CL_MapLoading( void ) {
 		NET_StringToAdr( clc.servername, &clc.serverAddress, NA_UNSPEC);
 		// we don't need a challenge on the localhost
 
+#ifdef USE_SPLITSCREEN
+		CL_SplitBegin();
+#endif
 		CL_CheckForResend();
 	}
 }
@@ -1436,6 +1444,13 @@ void CL_Disconnect( qboolean showMainMenu ) {
 	if ( !com_cl_running || !com_cl_running->integer ) {
 		return;
 	}
+
+#ifdef USE_SPLITSCREEN
+	// first the other split screen players leave
+	CL_SplitEnd();
+#endif
+
+	NETLOG( "disconnect, state %d, menu %d\n", clc.state, showMainMenu );
 
 	// shutting down the client so enter full screen ui mode
 	Cvar_Set("r_uiFullScreen", "1");
@@ -1993,6 +2008,9 @@ doesn't know what graphics to reload
 =================
 */
 void CL_Vid_Restart_f( void ) {
+#ifdef USE_SPLITSCREEN
+	CL_SetLocal( 0 );
+#endif
 
 	// Settings may have changed so stop recording now
 	if( CL_VideoRecording( ) ) {
@@ -2152,6 +2170,9 @@ Called when all downloading has been completed
 =================
 */
 void CL_DownloadsComplete( void ) {
+#ifdef USE_SPLITSCREEN
+	int		i;
+#endif
 
 #ifdef USE_HTTP
 	// if we downloaded with HTTP
@@ -2183,6 +2204,14 @@ void CL_DownloadsComplete( void ) {
 		return;
 	}
 
+#ifdef USE_SPLITSCREEN
+	// the level loads one time, after all local players have the gamestate
+	if ( !CL_SplitReady() ) {
+		return;
+	}
+	CL_SplitSetState( CA_LOADING );
+#endif
+
 	// let the client game init and load data
 	clc.state = CA_LOADING;
 
@@ -2207,6 +2236,15 @@ void CL_DownloadsComplete( void ) {
 	// initialize the CGame
 	cls.cgameStarted = qtrue;
 	CL_InitCGame();
+
+#ifdef USE_SPLITSCREEN
+	for ( i = cl_numLocals - 1 ; i > 0 ; i-- ) {
+		CL_SetLocal( i );
+		CL_SendPureChecksums();
+		CL_WritePacket();
+	}
+	CL_SetLocal( 0 );
+#endif
 
 	// set pure checksums
 	CL_SendPureChecksums();
@@ -2441,17 +2479,29 @@ team_headmodel, teamtask, cl_voipProtocol, ...) are dropped, retail's single
 value so the server never has to service us at broadband cadence.
 =================
 */
-static void CL_CompatUserinfo( char *info ) {
+void CL_CompatUserinfo( char *info ) {
 	static const char *keys[] = {
 		"name", "rate", "snaps", "model", "headmodel", "color",
-		"handicap", "sex", "cl_anonymous", "cg_predictItems", "password"
+		"handicap", "sex", "cl_anonymous", "cg_predictItems", "password",
+#ifdef USE_SPLITSCREEN
+		"client"
+#endif
 	};
 	const char	*v;
 	int			i;
+#ifdef USE_SPLITSCREEN
+	char		full[MAX_INFO_STRING];
+
+	Q_strncpyz( full, info, sizeof( full ) );
+#endif
 
 	info[0] = '\0';
 	for ( i = 0 ; i < (int)ARRAY_LEN( keys ) ; i++ ) {
+#ifdef USE_SPLITSCREEN
+		v = Info_ValueForKey( full, keys[i] );
+#else
 		v = Cvar_VariableString( keys[i] );
+#endif
 		if ( *v ) {
 			Info_SetValueForKey( info, keys[i], v );
 		}
@@ -2504,15 +2554,21 @@ void CL_CheckForResend( void ) {
 		// Add the gamename so the server knows we're running the correct game or can reject the client
 		// with a meaningful message
 		Com_sprintf(data, sizeof(data), "getchallenge %d %s", clc.challenge, com_gamename->string);
+		NETLOG( "send getchallenge %d to %s\n", clc.connectPacketCount, NET_AdrToStringwPort( clc.serverAddress ) );
 
 		NET_OutOfBandPrint(NS_CLIENT, clc.serverAddress, "%s", data);
 		break;
 		
 	case CA_CHALLENGING:
 		// sending back the challenge
+#ifdef USE_SPLITSCREEN
+		port = CL_LocalQport();
+		Q_strncpyz( info, CL_LocalUserinfo(), sizeof( info ) );
+#else
 		port = Cvar_VariableValue ("net_qport");
 
 		Q_strncpyz( info, Cvar_InfoString( CVAR_USERINFO ), sizeof( info ) );
+#endif
 		
 #ifdef LEGACY_PROTOCOL
 		if(com_legacyprotocol->integer == com_protocol->integer)
@@ -2534,6 +2590,7 @@ void CL_CheckForResend( void ) {
 		Info_SetValueForKey( info, "challenge", va("%i", clc.challenge ) );
 		
 		Com_sprintf( data, sizeof(data), "connect \"%s\"", info );
+		NETLOG( "send connect %d, %d bytes, qport %d\n", clc.connectPacketCount, (int)strlen( data ), port );
 #ifdef CLASSIC
 		if(clc.compat)
 			NET_OutOfBandPrint( NS_CLIENT, clc.serverAddress, "%s", data );
@@ -2782,6 +2839,8 @@ void CL_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 
 	Com_DPrintf ("CL packet %s: %s\n", NET_AdrToStringwPort(from), c);
 
+	NETLOG( "%s from %s, state %d\n", c, NET_AdrToStringwPort( from ), clc.state );
+
 	// challenge from the server we are connecting to
 	if (!Q_stricmp(c, "challengeResponse"))
 	{
@@ -2902,7 +2961,9 @@ void CL_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 			}
 		}
 
-#ifdef LEGACY_PROTOCOL
+#if defined(USE_SPLITSCREEN)
+		Netchan_Setup(NS_CLIENT, &clc.netchan, from, CL_LocalQport(), clc.challenge, clc.compat);
+#elif defined(LEGACY_PROTOCOL)
 		Netchan_Setup(NS_CLIENT, &clc.netchan, from, Cvar_VariableValue("net_qport"),
 			      clc.challenge, clc.compat);
 #else
@@ -2983,7 +3044,11 @@ CL_PacketEvent
 A packet has arrived from the main event loop
 =================
 */
+#ifdef USE_SPLITSCREEN
+static void CL_LocalPacketEvent( netadr_t from, msg_t *msg ) {
+#else
 void CL_PacketEvent( netadr_t from, msg_t *msg ) {
+#endif
 	int		headerBytes;
 
 	clc.lastPacketTime = cls.realtime;
@@ -3012,6 +3077,9 @@ void CL_PacketEvent( netadr_t from, msg_t *msg ) {
 		return;
 	}
 
+	if ( clc.state < CA_ACTIVE && from.type != NA_LOOPBACK ) {
+		NETLOG( "packet, %d bytes, state %d\n", msg->cursize, clc.state );
+	}
 	if (!CL_Netchan_Process( &clc.netchan, msg) ) {
 		return;		// out of order, duplicated, etc
 	}
@@ -3040,6 +3108,23 @@ void CL_PacketEvent( netadr_t from, msg_t *msg ) {
 		CL_WriteDemoMessage( msg, headerBytes );
 	}
 }
+
+#ifdef USE_SPLITSCREEN
+void CL_PacketEvent( netadr_t from, msg_t *msg ) {
+	int		local = cl_local;
+
+	// the loopback port is the number of the local player
+	if ( from.type != NA_LOOPBACK ) {
+		CL_SetLocal( 0 );
+	} else if ( from.port < cl_numLocals ) {
+		CL_SetLocal( from.port );
+	} else {
+		return;
+	}
+	CL_LocalPacketEvent( from, msg );
+	CL_SetLocal( local );
+}
+#endif
 
 /*
 ==================
@@ -3098,6 +3183,13 @@ void CL_CheckUserinfo( void ) {
 	if(CL_CheckPaused())
 		return;
 
+#ifdef USE_SPLITSCREEN
+	if ( cl_numLocals > 1 || CL_LocalSlot() ) {
+		CL_CheckLocalUserinfo();
+		return;
+	}
+#endif
+
 	// send a reliable userinfo update if needed
 	if(cvar_modifiedFlags & CVAR_USERINFO)
 	{
@@ -3107,6 +3199,7 @@ void CL_CheckUserinfo( void ) {
 		{
 			char	info[MAX_INFO_STRING];
 
+			Q_strncpyz( info, Cvar_InfoString( CVAR_USERINFO ), sizeof( info ) );
 			CL_CompatUserinfo( info );
 			CL_AddReliableCommand(va("userinfo \"%s\"", info), qfalse);
 		}
@@ -3123,6 +3216,11 @@ CL_Frame
 ==================
 */
 void CL_Frame ( int msec ) {
+#ifdef USE_SPLITSCREEN
+	int		i;
+
+	CL_SetLocal( 0 );
+#endif
 
 	if ( !com_cl_running->integer ) {
 		return;
@@ -3233,6 +3331,18 @@ void CL_Frame ( int msec ) {
 	if ( cl_timegraph->integer ) {
 		SCR_DebugGraph ( cls.realFrametime * 0.25 );
 	}
+
+#ifdef USE_SPLITSCREEN
+	for ( i = cl_numLocals - 1 ; i > 0 ; i-- ) {
+		CL_SetLocal( i );
+		CL_CheckUserinfo();
+		CL_CheckTimeout();
+		CL_SendCmd();
+		CL_CheckForResend();
+		CL_SetCGameTime();
+	}
+	CL_SetLocal( 0 );
+#endif
 
 	// see if we need to update any userinfo
 	CL_CheckUserinfo();
@@ -3718,6 +3828,9 @@ void CL_Init( void ) {
 	cls.realtime = 0;
 
 	CL_InitInput ();
+#ifdef USE_SPLITSCREEN
+	CL_SplitInit();
+#endif
 
 	//
 	// register our variables
@@ -3840,6 +3953,9 @@ void CL_Init( void ) {
 	// XMB user / PSN nickname is the platform's notion of a player name -- make it
 	// the actual default so "Defaults" in the setup menu (cvar_restart) restores it.
 	Cvar_Get ("name", PS3_DefaultPlayerName(), CVAR_USERINFO | CVAR_ARCHIVE );
+#ifdef DREAMCAST
+	Cvar_Get ("name0", PS3_DefaultPlayerName(), CVAR_ARCHIVE );	// the Dreamcast ui copies it into "name"
+#endif
 #else
 	Cvar_Get ("name", "UnnamedPlayer", CVAR_USERINFO | CVAR_ARCHIVE );
 #endif

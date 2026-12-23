@@ -113,4 +113,9 @@ void S_MP3_CodecCloseStream(snd_stream_t *stream);
 int S_MP3_CodecReadStream(snd_stream_t *stream, int bytes, void *buffer);
 #endif // USE_CODEC_MP3
 
+// Dreamcast ADPCM codec
+#ifdef DREAMCAST
+extern snd_codec_t adp_codec;
+#endif
+
 #endif // !_SND_CODEC_H_

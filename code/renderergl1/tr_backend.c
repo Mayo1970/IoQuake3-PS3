@@ -767,6 +767,7 @@ void RE_StretchRaw (int x, int y, int w, int h, int cols, int rows, const byte *
 		start = ri.Milliseconds();
 	}
 
+#ifndef __PS3__	// the RSX draws linear textures of any size
 	// make sure rows and cols are powers of 2
 	for ( i = 0 ; ( 1 << i ) < cols ; i++ ) {
 	}
@@ -775,6 +776,7 @@ void RE_StretchRaw (int x, int y, int w, int h, int cols, int rows, const byte *
 	if ( ( 1 << i ) != cols || ( 1 << j ) != rows) {
 		ri.Error (ERR_DROP, "Draw_StretchRaw: size not a power of 2: %i by %i", cols, rows);
 	}
+#endif
 
 	RE_UploadCinematic (w, h, cols, rows, data, client, dirty);
 	GL_Bind( tr.scratchImage[client] );

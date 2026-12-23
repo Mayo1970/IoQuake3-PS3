@@ -4,7 +4,7 @@ A port of [ioQuake3](https://github.com/ioquake/ioq3) to the PlayStation 3,
 using [PSL1GHT](https://github.com/ps3dev/PSL1GHT) and a custom GL-to-RSX
 translation layer (OpenGL 1.1 fixed-function to GCM/RSX).
 
-Five builds are produced from the same source tree:
+Six builds are produced from the same source tree:
 
 | Variant | XMB title | TITLE_ID | Game dir on HDD |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Five builds are produced from the same source tree:
 | Team Arena     | **Team Arena** | `IOTAPS300`  | `baseq3` + `missionpack` |
 | Quake 3 Classic | **Quake 3 Classic** | `IOQCPS301` | `baseq3` (pak0–pak2 only) |
 | Elite Force | **Star Trek Voyager: Elite Force** | `IOEFPS300` | `baseEF` |
+| Quake 3 Dreamcast | **Quake 3 Classic** | `IOQCPS301` | `dcq3` |
 
 ## Status
 
@@ -26,6 +27,7 @@ Five builds are produced from the same source tree:
 - **Standalone OA and TA** packages with their own EBOOT / SFO / icon
 - **Quake 3 Classic** package (protocol 43 — Dreamcast crossplay)
 - **Elite Force** package (Star Trek Voyager: Elite Force multiplayer)
+- **Quake 3 Dreamcast** package (the Dreamcast game, menus, movies and data; split screen for up to 4 controllers)
 
 ## Prerequisites (Windows)
 
@@ -83,12 +85,13 @@ cd /e/path/to/ioquake3-PS3
 make clean && make all-flavors pkg
 ```
 
-This builds ioQuake3, Team Arena, Open Arena, Quake 3 Classic, and Elite Force PKGs in sequence:
+This builds ioQuake3, Team Arena, Open Arena, Quake 3 Classic, Elite Force, and Quake 3 Dreamcast PKGs in sequence:
 - `build/ioquake3_ps3.pkg`
 - `build_ta/ioquake3_ta_ps3.pkg`
 - `build_oa/ioquake3_oa_ps3.pkg`
 - `build_qc/ioquake3_classic_ps3.pkg`
 - `build_ef/ioquake3_ef_ps3.pkg`
+- `build_dc/ioquake3_dc_ps3.pkg`
 
 ### Build individual variants
 
@@ -100,6 +103,7 @@ make clean && make OA=1 pkg         # Open Arena
 make clean && make TA=1 pkg         # Team Arena
 make clean && make CLASSIC=1 pkg    # Quake 3 Classic (Dreamcast crossplay)
 make clean && make EF=1 pkg         # Elite Force
+make clean && make DC=1 pkg         # Quake 3 Dreamcast
 ```
 
 Or use the shorthand targets:
@@ -118,7 +122,7 @@ make              # ELF binary
 make self         # ELF + EBOOT.BIN (fake SELF)
 make install      # FTP-ready EBOOT + PARAM.SFO + ICON0.PNG layout
 make pkg          # full installable PKG
-make clean        # wipe all build dirs (build/, build_oa/, build_ta/, build_qc/, build_ef/)
+make clean        # wipe all build dirs (build/, build_oa/, build_ta/, build_qc/, build_ef/, build_dc/)
 ```
 
 ### Build flags
@@ -137,6 +141,7 @@ make clean        # wipe all build dirs (build/, build_oa/, build_ta/, build_qc/
 | Team Arena      | `build_ta/ioquake3_ta_ps3.pkg` |
 | Quake 3 Classic | `build_qc/ioquake3_classic_ps3.pkg` |
 | Elite Force     | `build_ef/ioquake3_ef_ps3.pkg` |
+| Quake 3 Dreamcast | `build_dc/ioquake3_dc_ps3.pkg` |
 
 Always run `make clean` before rebuilding after a flag change.
 
@@ -152,6 +157,8 @@ The Makefile detects `OA=1` / `TA=1` / `CLASSIC=1` and sets the appropriate defi
   master server at `dc.dreamcast-talk.com`.
 - `EF=1` → `-DELITEFORCE -DLEGACY_PROTOCOL`. Loads retail Elite Force
   `qagame`/`cgame`/`ui` QVMs as-is; no bots, no mod support.
+- `DC=1` → `-DDREAMCAST -DUSE_SPLITSCREEN -DCLASSIC -DLEGACY_PROTOCOL`. Protocol 43 with the
+  Dreamcast game, cgame and ui from `code/dc/` linked in.
 - Neither → Q3A (default, no standalone define).
 
 XMB titles and icons are set via `make_sfo.py --title` and picked from
@@ -166,13 +173,28 @@ live under `/dev_hdd0/data/`** so reinstalling the PKG never wipes your
 paks or settings.
 
 TITLE_IDs: `IOQ3PS300` (Q3), `IOOAPS300` (OA), `IOTAPS300` (TA), `IOQCPS301`
-(Classic), `IOEFPS300` (EF).
+(Classic), `IOEFPS300` (EF), `IOQCPS301` (Dreamcast).
 
 ### Quake 3 Classic (Dreamcast crossplay)
 
 `make CLASSIC=1` builds a pkg that speaks **Quake III Arena protocol 43** — the protocol used by the original 1999 Dreamcast release. Modern ioQuake3 uses protocol 68 and is not compatible with Dreamcast servers, so this variant exists purely to enable crossplay between PS3 and the small community still running Dreamcast-era servers. The Internet server browser points at `dc.dreamcast-talk.com` out of the box.
 
 Only `pak0`–`pak2` are loaded (byte-identical to the Dreamcast data files); higher paks and PS3-specific paks are excluded so their checksums do not interfere with the server authentication handshake.
+
+### Quake 3 Dreamcast
+
+`make DC=1` runs the Dreamcast version itself: its rules, menus, maps, models, sounds and music. It needs the files of your own US Dreamcast disc:
+
+```bash
+python code/dc/tools/dc_extract.py path/to/disc.gdi extracted
+python code/dc/tools/dc_merge_paks.py extracted dcq3
+```
+
+Copy the `dcq3` folder to `/dev_hdd0/data/ioq3/dcq3`, or to `quake3/dcq3` on a USB stick. The second command merges the 231 paks of the disc into one `pak0.pk3`.
+
+The movies of the disc go to `dcq3/video`. Press a button to skip a movie (not a trigger or a stick).
+
+Split screen works in local matches with up to 4 players. Connect the controllers, start a multiplayer match, and give each controller a player in the device menu. Only the first controller has the console, chat, rumble and quit combos.
 
 ---
 

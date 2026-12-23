@@ -43,7 +43,7 @@ A working PS3 port of [ioquake3](https://github.com/ioquake/ioq3) on the PSL1GHT
 homebrew SDK. PS3 has no GPU OpenGL driver, so the project ships a custom
 GL-1.1 → RSX/GCM translation layer (`code/gl/`). All upstream ioq3 sources are
 **vendored under `code/` and patched in place** — there is no external `../ioq3`
-checkout and no patch-script step. One source tree builds **five** PKGs (see
+checkout and no patch-script step. One source tree builds **six** PKGs (see
 below). It boots, renders, plays online/LAN/bots, has DS3 input + rumble, OSK,
 USB keyboard/mouse, cinematics, and OGG music.
 
@@ -69,10 +69,11 @@ USB keyboard/mouse, cinematics, and OGG music.
 | `make ta` / `make TA=1 pkg` | Team Arena | `STANDALONETA` | `build_ta/` | `IOTAPS300` |
 | `make classic` / `make CLASSIC=1 pkg` | Quake 3 Classic | `CLASSIC LEGACY_PROTOCOL` | `build_qc/` | `IOQCPS301` |
 | `make ef` / `make EF=1 pkg` | Elite Force | `ELITEFORCE LEGACY_PROTOCOL` | `build_ef/` | `IOEFPS300` |
+| `make dc` / `make DC=1 pkg` | Quake 3 Dreamcast (XMB: Quake 3 Classic) | `DREAMCAST USE_SPLITSCREEN CLASSIC LEGACY_PROTOCOL` | `build_dc/` | `IOQCPS301` |
 
 - All TITLE_IDs are **9 characters** — `CONTENT_ID`/PARAM.SFO APP_ID parsing on
   PS3 firmware expects exactly that length; a shorter/longer ID breaks PKG install.
-- `make all-flavors` builds all five PKGs (Q3/TA/OA/Classic/EF) in sequence.
+- `make all-flavors` builds all six PKGs (Q3/TA/OA/Classic/EF/DC) in sequence.
 - `make clean` wipes all build dirs. Append `pkg` (installable PKG), `self`
   (raw SELF), or `install` (FTP-ready dir).
 - `make DEBUG=1` adds `-DPS3_DEBUG -g`, enables the `ps3_log()` file and
@@ -84,7 +85,7 @@ USB keyboard/mouse, cinematics, and OGG music.
 - `NATIVE_GAME=1` and `NATIVE_CGAME=1` are the default for `FLAVOR=q3`/`ta`/`oa`
   and link qagame and cgame into the EBOOT (see §QVM). `=0` forces that
   module's QVM back. The QVM JIT is not built; `VMJIT=1` builds it back.
-- Icons come from `icons/<q3|oa|ta|qc|ef>/ICON0.PNG`.
+- Icons come from `icons/<q3|oa|ta|qc|ef>/ICON0.PNG` (DC uses `qc`).
 
 ---
 
@@ -154,7 +155,8 @@ margin was never free.
 - Anything that grows the EBOOT's loaded segments, the hunk, or the zone comes
   out of this pool. Budget it against the table above, not against "~47 MB free".
 - Loaded-segment totals with the native qagame and cgame, no JIT arena:
-  **Q3 26.34 MB**, **OA 28.93 MB**, **TA 29.67 MB**, Classic 23.01 MB, EF 22.63 MB.
+  **Q3 26.34 MB**, **OA 28.93 MB**, **TA 29.67 MB**, Classic 23.01 MB, EF 22.63 MB,
+  DC 36.24 MB (6.2 MB of it is `cl`/`clc` for four split screen players).
   The cgame blob's `.bss` is most of the cgame cost (Q3 1.5 MB, OA 3.7 MB, TA
   4.1 MB, TA's `ui_shared.c` menu pools); as a QVM that state was in the hunk.
   TA is the tightest flavor — ~161.5 MB free (estimated from the Q3 figure, not
@@ -162,6 +164,9 @@ margin was never free.
   **~23.4 MB**. If TA ever freezes on the
   `SND_setup:` log line, drop `PS3_MAX_COMSOUNDMEGS` to 5 (15.12 MB) rather than
   cutting the hunk.
+- `SND_shutdown` must not free the cache on PS3. A server with an `fs_game` mod
+  restarts the client, and the reopened paks fragment the freed block, so the next
+  `SND_setup` fails (`out of memory for 18576 KB sound cache`).
 - `SND_setup` logs the request under `__PS3__` and `Com_Error`s on a NULL
   instead of walking the list through it. Keep both; they are what turn this
   failure from a console freeze into a message.
@@ -234,7 +239,7 @@ at 64 KB** (`.got` in the linked ELF holds `*(.got .toc)`).
   `ppu-readelf -SW build/ioquake3_ps3.elf | grep ' \.got '` must be < 0x10000.
 - Current `.got` per flavor (release), with the native qagame and cgame where
   they apply: Q3 0x0F6D8 (2344 B left), TA 0x0F400 (3072), OA 0x0F628 (2520),
-  Classic 0x0F498 (2920), EF 0x0F3D0 (3120); `DEBUG=1` adds ~200 B. **Every
+  Classic 0x0F498 (2920), EF 0x0F3D0 (3120), DC 0x0F678 (2440); `DEBUG=1` adds ~200 B. **Every
   flavor has under 4 KB left.** A new translation unit anywhere will trip the
   link guard.
 
@@ -249,6 +254,7 @@ code/
 ├── oa/       ← VENDORED OA 0.8.8 gamecode (native OA qagame + cgame). Nested as
 │              oa/code/{game,cgame,qcommon,botlib} (+ the renderer/ui/client
 │              headers cgame includes) + oa/ui/ on purpose -- see §QVM.
+├── dc/       ← VENDORED Dreamcast game, cgame and ui (native, DC only) + the disc tools.
 ├── gl/       ← PS3-ORIGINAL. GL-1.1 → RSX/GCM translation layer (hot path).
 ├── audio/    ← PS3-ORIGINAL. ps3_snd.c is the sole sound dispatcher.
 ├── input/    ← PS3-ORIGINAL. DS3 pad, rumble, OSK, USB kb/mouse.
@@ -546,7 +552,7 @@ The rest of this section is the JIT, for `VMJIT=1` builds only.
 
 ---
 
-## Five-variant invariants (Q3 / OA / TA / Classic / EF)
+## Six-variant invariants (Q3 / OA / TA / Classic / EF / DC)
 
 Getting these wrong causes networking or boot failures:
 
@@ -575,6 +581,26 @@ Getting these wrong causes networking or boot failures:
   `cl_parse.c`, `sv_client.c`, `sv_snapshot.c`, `msg.c`, `files.c`. Reference for
   the proto-43 logic is the PS4 port (`#ifdef CLASSIC`) and lilium-arena-classic
   (`#ifdef ELITEFORCE`). Full per-file change list is in git (commit `620038a`).
+- **DC = the Dreamcast game itself** (`code/dc/`, data dir `dcq3`). It defines
+  `CLASSIC` too, so it takes the whole proto-43 net code; `DREAMCAST` turns off
+  what only fits the PC paks and the modern cgame:
+  - No event translation (`Classic_*` in `msg.c` are identity): its game and
+    cgame already use the retail event numbers.
+  - No pak filter, no zpack, and the boot probe is `default.cfg`, not `pak0.pk3`.
+  - The disc has no QVMs. All three modules are native and `VM_Create` loads them
+    before it looks for a file; `vm_*` are ROM 0.
+  - The cgame reads extra `VM_Call` arguments: `CG_DRAW_ACTIVE_FRAME` needs
+    the view and the menu player (`-1` = no menu), `CG_CONSOLE_COMMAND` the view
+    and `UIMENU_INGAME` the player slot. A native `vmMain` gets garbage for an
+    argument that the call leaves out.
+  - Pad n sends `K_PADn_*` and the axes `16*n…`, not `K_JOY*`. `ui_dc.c` makes the
+    default binds.
+  - Split screen (`cl_split.c`): `cl` and `clc` are macros for the current local
+    player, one of four. Code that changes it with `CL_SetLocal`/`CL_SetDevice`
+    must restore it. A START press goes out as `K_ESCAPE` only from pad 0 and only
+    without split screen, because `K_ESCAPE` belongs to the keyboard's player.
+  - Movies are `video/*.sfd` (`cl_sfd.c`). Send their sound in batches that are
+    exact at 48 kHz (`SFD_AUDIO_BATCH`), or rounding overruns the stream-0 buffer.
 - **EF = Star Trek Voyager: Elite Force multiplayer** (`BASEGAME "baseEF"`,
   `PROTOCOL_VERSION 26`, `PROTOCOL_LEGACY_VERSION 24` — 24 is the real retail
   wire protocol id that actually gets negotiated via `com_legacyprotocol`, 26 is
@@ -606,6 +632,7 @@ survive a PKG reinstall.
   ├── baseq3/pak0.pk3 …          ← Q3 + TA (bring your own paks; Classic = pak0–2)
   ├── missionpack/pak0–3.pk3     ← TA only
   ├── baseoa/pak0.pk3 …          ← OA only
+  ├── dcq3/default.cfg, pak0.pk3 …  ← DC only (dc_extract.py, then dc_merge_paks.py)
   ├── qkey                       ← auto-created at first boot (hashed → cl_guid)
   ├── q3config.cfg / oaconfig.cfg / …
   └── log*.txt                   ← debug builds only

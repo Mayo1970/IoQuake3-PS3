@@ -564,6 +564,9 @@ text to the screen.
 */
 void SCR_UpdateScreen( void ) {
 	static int	recursive;
+#ifdef USE_SPLITSCREEN
+	int			local = cl_local;
+#endif
 
 	if ( !scr_initialized ) {
 		return;				// not initialized yet
@@ -573,6 +576,9 @@ void SCR_UpdateScreen( void ) {
 		Com_Error( ERR_FATAL, "SCR_UpdateScreen: recursively called" );
 	}
 	recursive = 1;
+#ifdef USE_SPLITSCREEN
+	CL_SetLocal( 0 );
+#endif
 
 	// If there is no VM, there are also no rendering commands issued. Stop the renderer in
 	// that case.
@@ -596,5 +602,8 @@ void SCR_UpdateScreen( void ) {
 	}
 	
 	recursive = 0;
+#ifdef USE_SPLITSCREEN
+	CL_SetLocal( local );
+#endif
 }
 

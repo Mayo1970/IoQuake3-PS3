@@ -31,7 +31,9 @@
 extern refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp);
 extern void Com_WriteConfiguration(void);
 
-#ifdef CLASSIC
+#ifdef DREAMCAST
+/* The game modules are linked in, no fix-pak. */
+#elif defined(CLASSIC)
 #include "zpack_classic_embedded.h"
 #elif defined(ELITEFORCE)
 /* No fix-pak yet for this flavor (v1). */
@@ -76,8 +78,62 @@ static void ps3_sysutil_callback(u64 status, u64 param, void *userdata)
 static const char *ps3_log_path = "/dev_hdd0/data/ioq3/" PS3_LOG_SUFFIX;
 #endif
 
+#ifdef PS3_UDPLOG
+#include <net/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+
+void ps3_log(const char *msg);
+
+/* Text waits here until the network is up. */
+static struct {
+    int sock;
+    int len;
+    struct sockaddr_in to;
+    char early[65536];
+} udplog = { -1 };
+
+static void PS3_UdpLog(const char *msg)
+{
+    int len = strlen(msg);
+
+    if (udplog.sock >= 0) {
+        sendto(udplog.sock, msg, len, 0, (struct sockaddr *)&udplog.to, sizeof(udplog.to));
+    } else if (udplog.len + len + 1 < (int)sizeof(udplog.early)) {
+        memcpy(udplog.early + udplog.len, msg, len);
+        udplog.len += len;
+        udplog.early[udplog.len++] = '\n';
+    }
+}
+
+static void PS3_UdpLogStart(void)
+{
+    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    int i;
+
+    if (sock < 0) {
+        ps3_log("udplog: no socket");
+        return;
+    }
+    udplog.to.sin_len = sizeof(udplog.to);
+    udplog.to.sin_family = AF_INET;
+    udplog.to.sin_port = htons(18194);
+    udplog.to.sin_addr.s_addr = inet_addr(PS3_UDPLOG);
+    for (i = 0; i < udplog.len; i += 1024) {
+        int n = udplog.len - i < 1024 ? udplog.len - i : 1024;
+
+        sendto(sock, udplog.early + i, n, 0, (struct sockaddr *)&udplog.to, sizeof(udplog.to));
+        usleep(2000);   /* a burst without a pause loses packets */
+    }
+    udplog.sock = sock;
+}
+#endif
+
 void ps3_log(const char *msg)
 {
+#ifdef PS3_UDPLOG
+    PS3_UdpLog(msg);
+#endif
 #ifdef PS3_DEBUG
     FILE *f = fopen(ps3_log_path, "a");
     if (f) { fprintf(f, "%s\n", msg); fclose(f); }
@@ -107,13 +163,19 @@ static char ps3_base_path[64] = "/dev_hdd0/data/ioq3";
 #else
 #define PS3_BOOT_PROBE_DIR PS3_GAMEDIR
 #endif
+/* dc_extract.py always writes default.cfg; its paks keep the disc names until dc_merge_paks.py runs. */
+#ifdef DREAMCAST
+#define PS3_BOOT_PROBE_FILE "/default.cfg"
+#else
+#define PS3_BOOT_PROBE_FILE "/pak0.pk3"
+#endif
 
 static qboolean PS3_SetupFilesystem(void)
 {
     char probe[128];
     char usb_path[64];
 
-    snprintf(probe, sizeof(probe), "/dev_hdd0/data/ioq3/" PS3_BOOT_PROBE_DIR "/pak0.pk3");
+    snprintf(probe, sizeof(probe), "/dev_hdd0/data/ioq3/" PS3_BOOT_PROBE_DIR PS3_BOOT_PROBE_FILE);
     FILE *f = fopen(probe, "rb");
     if (f) {
         fclose(f);
@@ -124,7 +186,7 @@ static qboolean PS3_SetupFilesystem(void)
 
     for (int usb = 0; usb < 7; usb++) {
         snprintf(usb_path, sizeof(usb_path), "/dev_usb%03d/quake3", usb);
-        snprintf(probe, sizeof(probe), "%s/" PS3_BOOT_PROBE_DIR "/pak0.pk3", usb_path);
+        snprintf(probe, sizeof(probe), "%s/" PS3_BOOT_PROBE_DIR PS3_BOOT_PROBE_FILE, usb_path);
 
         f = fopen(probe, "rb");
         if (f) {
@@ -136,8 +198,8 @@ static qboolean PS3_SetupFilesystem(void)
         }
     }
 
-    printf("FATAL: " PS3_BOOT_PROBE_DIR "/pak0.pk3 not found on HDD or USB\n");
-    PS3LOG("FATAL: " PS3_BOOT_PROBE_DIR "/pak0.pk3 not found");
+    printf("FATAL: " PS3_BOOT_PROBE_DIR PS3_BOOT_PROBE_FILE " not found on HDD or USB\n");
+    PS3LOG("FATAL: " PS3_BOOT_PROBE_DIR PS3_BOOT_PROBE_FILE " not found");
     return qfalse;
 }
 
@@ -207,7 +269,7 @@ static void PS3_ExtractBundledPak4(void)
 }
 #endif
 
-#ifdef CLASSIC
+#if defined(CLASSIC) && !defined(DREAMCAST)
 static void PS3_ExtractBundledZpackClassic(void)
 {
     char destpath[256];
@@ -302,7 +364,7 @@ int main(int argc, char *argv[])
 #ifdef STANDALONETA
     PS3_ExtractBundledPak4();
 #endif
-#ifdef CLASSIC
+#if defined(CLASSIC) && !defined(DREAMCAST)
     PS3_ExtractBundledZpackClassic();
 #endif
 
@@ -347,7 +409,11 @@ int main(int argc, char *argv[])
         "+set r_mode -1 "
         "+set r_customwidth 1280 "
         "+set r_customheight 720 "
+#ifdef DREAMCAST
+        "+set r_picmip 0 "            /* the disc textures are already small */
+#else
         "+set r_picmip 1 "
+#endif
         "+set r_dynamic 1 "
         "+set r_flares 0 "
         "+set r_fastsky 0 "
@@ -362,10 +428,10 @@ int main(int argc, char *argv[])
         "+set sv_pure 0 "
         "+set cl_allowDownload 1 "
         "+set g_doWarmup 0 "          /* warmup map_restart on slow cgame reload = serverId race, don't turn this on */
-#ifdef PS3_NATIVE_GAME
+#if defined(PS3_NATIVE_GAME) && !defined(DREAMCAST)   /* DC: vm_* are ROM 0 in VM_Init */
         "+set vm_game 0 "             /* linked-in qagame; beats the archived ioq3 default of 2 */
 #endif
-#ifdef PS3_NATIVE_CGAME
+#if defined(PS3_NATIVE_CGAME) && !defined(DREAMCAST)
         "+set vm_cgame 0 "            /* linked-in cgame, same reason */
 #endif
         "+set sv_maxclients 8 "
@@ -414,6 +480,9 @@ int main(int argc, char *argv[])
     {
         sysModuleLoad(SYSMODULE_NET);
         PS3_Net_Init();
+#ifdef PS3_UDPLOG
+        PS3_UdpLogStart();
+#endif
     }
 
     NET_Init();

@@ -2984,7 +2984,7 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 
 		if (pakwhich) {
 			// The next .pk3 file is before the next .pk3dir
-#ifdef CLASSIC
+#if defined(CLASSIC) && !defined(DREAMCAST)
 			{
 				/* CLASSIC: load only pak0-pak2, zpack-classic.pk3, and dc-mappack.pk3.
 				 * Skip everything else. */
@@ -4000,10 +4000,12 @@ const char *FS_ReferencedPakPureChecksums( qboolean compat ) {
 			if ( search->pack && (search->pack->referenced & nFlags)) {
 #ifdef CLASSIC
 				if ( compat ) {
+#ifndef DREAMCAST
 					int pakNum;
 					/* proto-43: only report stock pak0-pak2; skip PS3-custom paks. */
 					if ( sscanf( search->pack->pakBasename, "pak%d", &pakNum ) != 1 || pakNum > 2 )
 						continue;
+#endif
 					Q_strcat( info, sizeof( info ), va("%i ", search->pack->checksum ) );
 				} else
 #endif

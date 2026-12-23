@@ -20,7 +20,11 @@
 #define PS3GL_MAX_VERTS         16384   /* per-batch immediate mode */
 
 /* Vertex ring buffer size (RSX memory) */
+#ifdef DREAMCAST                        /* four split screen views in one frame */
+#define PS3GL_VRING_SIZE        (8 * 1024 * 1024)
+#else
 #define PS3GL_VRING_SIZE        (2 * 1024 * 1024)
+#endif
 
 /* Identity ARGB remap. Fallback for varying PSL1GHT macro definitions. */
 #define PS3GL_TEX_REMAP_IDENTITY  0x00AAE4

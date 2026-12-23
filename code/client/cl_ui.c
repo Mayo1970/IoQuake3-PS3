@@ -1149,7 +1149,11 @@ void CL_InitUI( void ) {
 
 	// load the dll or bytecode
 	interpret = Cvar_VariableValue("vm_ui");
+#ifdef PS3_NATIVE_UI
+	if(cl_connectedToPureServer && interpret != VMI_NATIVE)	// linked-in ui, no qvm exists
+#else
 	if(cl_connectedToPureServer)
+#endif
 	{
 		// if sv_pure is set we only allow qvms to be loaded
 		if(interpret != VMI_COMPILED && interpret != VMI_BYTECODE)

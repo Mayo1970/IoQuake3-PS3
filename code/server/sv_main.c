@@ -1011,6 +1011,12 @@ static qboolean SV_CheckPaused( void ) {
 	count = 0;
 	for (i=0,cl=svs.clients ; i < sv_maxclients->integer ; i++,cl++) {
 		if ( cl->state >= CS_CONNECTED && cl->netchan.remoteAddress.type != NA_BOT ) {
+#ifdef USE_SPLITSCREEN
+			// split screen players share one pause menu
+			if ( cl->netchan.remoteAddress.type == NA_LOOPBACK && cl->netchan.remoteAddress.port ) {
+				continue;
+			}
+#endif
 			count++;
 		}
 	}
@@ -1026,6 +1032,22 @@ static qboolean SV_CheckPaused( void ) {
 		Cvar_Set("sv_paused", "1");
 	return qtrue;
 }
+
+#ifdef USE_SPLITSCREEN
+// Protocol 43 does not send the client number, so split screen asks the server for it.
+int SV_LocalClientNum( int port ) {
+	int			i;
+	client_t	*cl;
+
+	for ( i = 0, cl = svs.clients ; i < sv_maxclients->integer ; i++, cl++ ) {
+		if ( cl->state >= CS_CONNECTED && cl->netchan.remoteAddress.type == NA_LOOPBACK
+			&& cl->netchan.remoteAddress.port == port ) {
+			return i;
+		}
+	}
+	return -1;
+}
+#endif
 
 /*
 ==================

@@ -1038,6 +1038,14 @@ and sv_snapshot.c/sv_client.c (modern->retail on every compat entity/
 playerstate write when hosting). The QVM enum stays modern.
 ========================================================================
 */
+#ifdef DREAMCAST
+// The Dreamcast game and cgame use the retail numbers themselves
+int Classic_EventToModern( int ev ) { return ev; }
+int Classic_EventFieldToModern( int field ) { return field; }
+void Classic_TranslateEntityToRetail( entityState_t *s ) {}
+void Classic_TranslateEntityToModern( entityState_t *s ) {}
+void Classic_TranslatePlayerstateToRetail( playerState_t *ps ) {}
+#else
 #define CLASSIC_ET_EVENTS_OLD	12
 #define CLASSIC_ET_EVENTS_NEW	13
 #define CLASSIC_EV_EVENT_BITS	0x300	// EV_EVENT_BIT1|EV_EVENT_BIT2 (bg_public.h; not visible here)
@@ -1137,6 +1145,7 @@ void Classic_TranslatePlayerstateToRetail( playerState_t *ps ) {
 	}
 	ps->externalEvent = Classic_EventFieldToRetail( ps->externalEvent );
 }
+#endif
 
 // Classic (proto 43) player state fields.
 #define PSF(x) #x,(size_t)&((playerState_t*)0)->x

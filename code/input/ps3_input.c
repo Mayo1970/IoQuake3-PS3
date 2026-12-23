@@ -15,6 +15,10 @@
 
 extern void ps3_log(const char *msg);
 
+#ifdef DREAMCAST
+extern int      cl_numLocals;
+extern qboolean CL_DeviceIsLocalTo(int device, int local);
+#endif
 extern int Key_GetCatcher(void);
 extern void Key_SetBinding(int keynum, const char *binding);
 extern char *Key_GetBinding(int keynum);
@@ -51,6 +55,47 @@ static cvar_t *ps3_rumbleScale  = NULL;
 static int     s_rumbleExpiryMs = 0;
 static int     s_rumbleActive   = 0;
 
+#ifdef DREAMCAST
+#define DC_PADS 4
+
+/* Pad slot n is input device n+1 of cl_split.c. Slot 0 also has the console, chat and quit combos. */
+typedef struct {
+    int port;                       /* -1 = no pad */
+    qboolean ready;                 /* the first poll has no data, and zeros look like a full stick */
+    int down[NUM_PS3_BUTTONS];      /* key that the press sent, 0 = up */
+    int stick[4][2];
+    int axes[4];
+    int prev[NUM_PS3_BUTTONS];      /* slots 1-3 only, slot 0 uses ps3_btn_prev */
+} dcPad_t;
+
+static struct {
+    dcPad_t pads[DC_PADS];
+    int     rumbleLocal;
+} dc = { { { -1 }, { -1 }, { -1 }, { -1 } }, -1 };
+
+void PS3_SetRumbleLocal(int local)
+{
+    dc.rumbleLocal = local;
+}
+#endif
+
+static void PS3_SendRumble(padActParam *act, qboolean all)
+{
+#ifdef DREAMCAST
+    int i;
+
+    if (all || dc.rumbleLocal >= 0) {
+        for (i = 0; i < DC_PADS; i++) {
+            if (dc.pads[i].port >= 0 && (all || CL_DeviceIsLocalTo(1 + i, dc.rumbleLocal)))
+                ioPadSetActDirect(dc.pads[i].port, act);
+        }
+        return;
+    }
+#endif
+    (void)all;
+    ioPadSetActDirect(ps3_active_pad_port, act);
+}
+
 void PS3_SetRumble(uint8_t large, uint8_t small_motor, int durationMs)
 {
     if (!ps3_rumbleEnable || !ps3_rumbleEnable->integer) return;
@@ -68,7 +113,7 @@ void PS3_SetRumble(uint8_t large, uint8_t small_motor, int durationMs)
     memset(&act, 0, sizeof(act));
     act.large_motor = (uint8_t)lg;
     act.small_motor = (sm > 0) ? 1 : 0;
-    ioPadSetActDirect(ps3_active_pad_port, &act);
+    PS3_SendRumble(&act, qfalse);
 
     int now    = Sys_Milliseconds();
     int expiry = now + durationMs;
@@ -83,7 +128,7 @@ static void PS3_RumbleTick(void)
 
     padActParam act;
     memset(&act, 0, sizeof(act));
-    ioPadSetActDirect(ps3_active_pad_port, &act);
+    PS3_SendRumble(&act, qtrue);
     s_rumbleActive   = 0;
     s_rumbleExpiryMs = 0;
 }
@@ -92,13 +137,21 @@ static void PS3_RumbleStop(void)
 {
     padActParam act;
     memset(&act, 0, sizeof(act));
-    ioPadSetActDirect(ps3_active_pad_port, &act);
+    PS3_SendRumble(&act, qtrue);
     s_rumbleActive   = 0;
     s_rumbleExpiryMs = 0;
 }
 
 /* Cross/Circle map to K_JOY*, plus K_ENTER/K_ESCAPE when UI active. */
 static const int q3_key_map[NUM_PS3_BUTTONS] = {
+#ifdef DREAMCAST
+    /* The Dreamcast ui takes gamepad keys in its menus and binds */
+    K_PAD0_A, K_PAD0_B, K_PAD0_X, K_PAD0_Y,
+    K_PAD0_LEFTSHOULDER, K_PAD0_RIGHTSHOULDER, K_PAD0_LEFTTRIGGER, K_PAD0_RIGHTTRIGGER,
+    K_PAD0_LEFTSTICK_CLICK, K_PAD0_RIGHTSTICK_CLICK, K_PAD0_START, K_PAD0_BACK,
+    K_PAD0_DPAD_UP, K_PAD0_DPAD_DOWN, K_PAD0_DPAD_LEFT, K_PAD0_DPAD_RIGHT,
+    K_PAD0_LEFTTRIGGER, K_PAD0_RIGHTTRIGGER,
+#else
     K_JOY1,             /* Cross */
     K_JOY2,             /* Circle */
     K_JOY3,             /* Square */
@@ -117,7 +170,99 @@ static const int q3_key_map[NUM_PS3_BUTTONS] = {
     K_RIGHTARROW,       /* D-Right */
     K_JOY7,             /* L2 analog */
     K_JOY8,             /* R2 analog */
+#endif
 };
+
+#ifdef DREAMCAST
+#define DC_STICK_KEY_DOWN  64
+#define DC_STICK_KEY_UP    45
+
+/* A stick direction bound to a move or look command drives an axis (signs match j_* below and in ui_dc.c). */
+static qboolean DC_AnalogBind(int key, int amount, int *axes)
+{
+    static const struct { const char *command; int axis, sign; } analog[] = {
+        { "+forward", 1, -1 }, { "+back", 1, 1 }, { "+moveleft", 0, -1 }, { "+moveright", 0, 1 },
+        { "+lookup", 3, -1 }, { "+lookdown", 3, 1 }, { "+left", 4, -1 }, { "+right", 4, 1 },
+    };
+    const char *bind = Key_GetBinding(key);
+    int i;
+
+    for (i = 0; bind && i < ARRAY_LEN(analog); i++) {
+        if (!Q_stricmp(bind, analog[i].command)) {
+            axes[analog[i].axis] += amount * analog[i].sign;
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
+
+/* raw = left x, left y, right x, right y after the dead zone. Other binds and menus get the stick as keys. */
+static void DC_SendSticks(int slot, const int *raw, qboolean in_menu)
+{
+    static const int keys[4][2] = {
+        { K_PAD0_LEFTSTICK_LEFT, K_PAD0_LEFTSTICK_RIGHT }, { K_PAD0_LEFTSTICK_UP, K_PAD0_LEFTSTICK_DOWN },
+        { K_PAD0_RIGHTSTICK_LEFT, K_PAD0_RIGHTSTICK_RIGHT }, { K_PAD0_RIGHTSTICK_UP, K_PAD0_RIGHTSTICK_DOWN },
+    };
+    static const int axis_num[4] = { 0, 1, 3, 4 };
+    dcPad_t *pad = &dc.pads[slot];
+    int axes[5] = { 0 };
+    int i, side;
+
+    for (i = 0; i < 4; i++) {
+        for (side = 0; side < 2; side++) {
+            int amount = side ? raw[i] : -raw[i];
+            int press = 0;
+            int key = PAD_KEY(keys[i][side], slot);
+
+            if (amount > 0 && (in_menu || !DC_AnalogBind(key, amount * 256, axes)))
+                press = amount > (pad->stick[i][side] ? DC_STICK_KEY_UP : DC_STICK_KEY_DOWN);
+            if (press != pad->stick[i][side])
+                Com_QueueEvent(0, SE_KEY, key, press, 0, NULL);
+            pad->stick[i][side] = press;
+        }
+    }
+
+    /* A held stick goes out every frame, because a map change clears the engine's axes. */
+    for (i = 0; i < 4; i++) {
+        int value = axes[axis_num[i]];
+
+        if (value || pad->axes[i])
+            Com_QueueEvent(0, SE_JOYSTICK_AXIS, axis_num[i] + slot * MAX_JOYSTICK_AXIS, value, 0, NULL);
+        pad->axes[i] = value;
+    }
+}
+
+/* The release must name the pressed key, because START sends a different key in a menu. */
+static void DC_SendButton(int slot, int button, int cur, qboolean in_menu)
+{
+    int *down = &dc.pads[slot].down[button];
+
+    if (cur && !*down) {
+        /* K_ESCAPE belongs to the player of the keyboard, so split screen needs the START key of the pad. */
+        if (button == 10 && slot == 0 && !in_menu && (cl_numLocals == 1 || Key_GetCatcher()))
+            *down = K_ESCAPE;
+        else
+            *down = PAD_KEY(q3_key_map[button], slot);
+        Com_QueueEvent(0, SE_KEY, *down, qtrue, 0, NULL);
+    } else if (!cur && *down) {
+        Com_QueueEvent(0, SE_KEY, *down, qfalse, 0, NULL);
+        *down = 0;
+    }
+}
+
+static void DC_ReleasePad(int slot)
+{
+    static const int center[4];
+    int i;
+
+    for (i = 0; i < NUM_PS3_BUTTONS; i++)
+        DC_SendButton(slot, i, 0, qfalse);
+    DC_SendSticks(slot, center, qfalse);
+    memset(dc.pads[slot].prev, 0, sizeof(dc.pads[slot].prev));
+    if (slot == 0)
+        memset(ps3_btn_prev, 0, sizeof(ps3_btn_prev));
+}
+#endif
 
 /* -- USB Keyboard -- */
 
@@ -411,12 +556,6 @@ static void Mouse_Frame(qboolean syncOnly)
         Com_QueueEvent(0, SE_MOUSE, dx, dy, 0, NULL);
 }
 
-/* Read by cl_input.c: a connected mouse blocks aim assist, like the Wii U's Nunchuk. */
-qboolean PS3_Input_MouseActive(void)
-{
-    return s_mouse_connected;
-}
-
 /* ============================================================ */
 
 /* Can't reuse BTN_CROSS -- those are padData bitfield member names. */
@@ -427,6 +566,7 @@ qboolean PS3_Input_MouseActive(void)
 #define PS3_BTN_IDX_R1        5
 #define PS3_BTN_IDX_L3        8
 #define PS3_BTN_IDX_R3        9
+#define PS3_BTN_IDX_START    10
 #define PS3_BTN_IDX_SELECT   11
 
 #define TRIGGER_THRESHOLD 30
@@ -464,6 +604,10 @@ void PS3_Input_Init(void)
 
     memset(ps3_btn_prev, 0, sizeof(ps3_btn_prev));
     memset(ps3_axis_prev, 0, sizeof(ps3_axis_prev));
+#ifdef DREAMCAST
+    for (int i = 0; i < DC_PADS; i++)
+        dc.pads[i].port = -1;
+#endif
     ps3_pad_connected = qfalse;
     ps3_quit_pressed = qfalse;
     ps3_cursor_accum_x = 0.0f;
@@ -480,15 +624,102 @@ void PS3_Input_Init(void)
 void PS3_Input_Shutdown(void)
 {
     PS3_RumbleStop();
+#ifdef DREAMCAST
+    for (int i = 0; i < DC_PADS; i++)
+        DC_ReleasePad(i);
+#endif
     ioPadEnd();
     KB_Shutdown();
     Mouse_Shutdown();
 }
 
+#ifdef DREAMCAST
+/* A pad keeps its slot while it is connected. A new pad takes the first free slot. */
+static void DC_UpdatePads(void)
+{
+    int port, slot, count = 1;
+
+    for (slot = 0; slot < DC_PADS; slot++) {
+        if (dc.pads[slot].port >= 0 && !ps3_pad_info.status[dc.pads[slot].port]) {
+            DC_ReleasePad(slot);
+            dc.pads[slot].port = -1;
+        }
+    }
+    for (port = 0; port < 7; port++) {
+        int free_slot = -1;
+
+        if (!ps3_pad_info.status[port])
+            continue;
+        for (slot = DC_PADS - 1; slot >= 0; slot--) {
+            if (dc.pads[slot].port == port)
+                break;
+            if (dc.pads[slot].port < 0)
+                free_slot = slot;
+        }
+        if (slot < 0 && free_slot >= 0) {
+            dc.pads[free_slot].port = port;
+            dc.pads[free_slot].ready = qfalse;
+            ioPadSetPressMode(port, PAD_PRESS_MODE_ON);
+        }
+    }
+    for (slot = 0; slot < DC_PADS; slot++) {
+        if (dc.pads[slot].port >= 0)
+            count = slot + 1;
+    }
+    if (dc.pads[0].port >= 0)
+        ps3_active_pad_port = dc.pads[0].port;
+    if (count != Cvar_VariableIntegerValue("in_numGamepads"))
+        Cvar_Set("in_numGamepads", va("%d", count));
+}
+
+static int DC_StickValue(int value)
+{
+    value -= STICK_CENTER;
+    return abs(value) < STICK_DEADZONE ? 0 : value;
+}
+
+/* Slots 1-3: only game and menu keys. */
+static void DC_ExtraPads(qboolean osk_active)
+{
+    static padData data[DC_PADS];   /* a poll without new data keeps the last values */
+    int btn[NUM_PS3_BUTTONS];
+    int slot, i;
+    qboolean in_menu = (Key_GetCatcher() & (KEYCATCH_UI | KEYCATCH_CGAME)) != 0;
+
+    for (slot = 1; slot < DC_PADS; slot++) {
+        dcPad_t *pad = &dc.pads[slot];
+
+        if (pad->port < 0 || ioPadGetData(pad->port, &data[slot]) != 0)
+            continue;
+        if (data[slot].len > 0)
+            pad->ready = qtrue;
+        if (!pad->ready)
+            continue;
+        read_buttons(&data[slot], btn);
+        for (i = 0; i < NUM_PS3_BUTTONS; i++) {
+            if (i == 6 || i == 7)
+                continue;           /* 16 and 17 are the same triggers */
+            if (btn[i] != pad->prev[i] && (!osk_active || !btn[i]))
+                DC_SendButton(slot, i, btn[i], in_menu);
+            pad->prev[i] = btn[i];
+        }
+        if (!osk_active) {
+            int sticks[4] = { DC_StickValue(data[slot].ANA_L_H), DC_StickValue(data[slot].ANA_L_V),
+                              DC_StickValue(data[slot].ANA_R_H), DC_StickValue(data[slot].ANA_R_V) };
+            DC_SendSticks(slot, sticks, in_menu);
+        }
+    }
+}
+#endif
+
 /* Sticky port: keep the current one if still connected (avoids hopping between
  * paired pads), else pick the first connected. Must run every frame -- BT sleep/USB replug re-enumerates. */
 static void PS3_SelectActivePadPort(void)
 {
+#ifdef DREAMCAST
+    DC_UpdatePads();
+    return;
+#endif
     if (ps3_pad_info.status[ps3_active_pad_port])
         return;
 
@@ -506,6 +737,10 @@ void PS3_Input_Frame(void)
     int i;
     qboolean osk_active = PS3_OSK_IsActive();
 
+#ifdef DREAMCAST
+    dc.rumbleLocal = -1;    /* the combos below rumble the first pad */
+#endif
+
     /* Always poll keyboard/mouse to keep state in sync even during OSK. */
     KB_Frame(osk_active);
     Mouse_Frame(osk_active);
@@ -514,6 +749,9 @@ void PS3_Input_Frame(void)
     if (osk_active) {
         ioPadGetInfo(&ps3_pad_info);
         PS3_SelectActivePadPort();
+#ifdef DREAMCAST
+        DC_ExtraPads(qtrue);
+#endif
         if (ps3_pad_info.status[ps3_active_pad_port] &&
             ioPadGetData(ps3_active_pad_port, &ps3_pad_data) == 0) {
             read_buttons(&ps3_pad_data, ps3_btn_prev);
@@ -523,6 +761,10 @@ void PS3_Input_Frame(void)
 
     ioPadGetInfo(&ps3_pad_info);
     PS3_SelectActivePadPort();
+#ifdef DREAMCAST
+    DC_ExtraPads(qfalse);
+    PS3_RumbleTick();
+#endif
 
     if (ps3_pad_info.status[ps3_active_pad_port] == 0) {
         ps3_pad_connected = qfalse;
@@ -613,42 +855,12 @@ void PS3_Input_Frame(void)
         goto skip_buttons;
     }
 
-    /* L1+R1 (edge-detected): toggle cl_aimAssist, restoring the last non-zero mode.
-     * Releases whichever shoulder was already down and swallows both until let go. */
-    static int aim_combo_held = 0;
-    if (!s_mouse_connected &&
-        btn_cur[PS3_BTN_IDX_L1] && btn_cur[PS3_BTN_IDX_R1] &&
-        (!ps3_btn_prev[PS3_BTN_IDX_L1] || !ps3_btn_prev[PS3_BTN_IDX_R1])) {
-        static int aim_last_mode = 1;
-        int mode = (int)Cvar_VariableValue("cl_aimAssist");
-        if (mode > 0) {
-            aim_last_mode = mode;
-            Cvar_Set("cl_aimAssist", "0");
-            Com_Printf("DISABLED AIM ASSIST\n");
-        } else {
-            Cvar_Set("cl_aimAssist", va("%d", aim_last_mode));
-            Com_Printf("ENABLED AIM ASSIST\n");
-        }
-        PS3_SetRumble(200, 1, 150);
-
-        if (ps3_btn_prev[PS3_BTN_IDX_L1])
-            Com_QueueEvent(0, SE_KEY, q3_key_map[PS3_BTN_IDX_L1], qfalse, 0, NULL);
-        if (ps3_btn_prev[PS3_BTN_IDX_R1])
-            Com_QueueEvent(0, SE_KEY, q3_key_map[PS3_BTN_IDX_R1], qfalse, 0, NULL);
-        aim_combo_held = 1;
-    }
-
     for (i = 0; i < NUM_PS3_BUTTONS; i++) {
         /* Digital L2/R2 are handled via the analog-threshold indices 16/17. */
         if (i == 6 || i == 7) continue;
 
         int cur  = btn_cur[i] ? 1 : 0;
         int prev = ps3_btn_prev[i];
-
-        if (aim_combo_held && (i == PS3_BTN_IDX_L1 || i == PS3_BTN_IDX_R1)) {
-            ps3_btn_prev[i] = cur;
-            continue;
-        }
 
         if (cur != prev) {
             if (i == PS3_BTN_IDX_TRIANGLE && triangle_consumed && cur) {
@@ -666,6 +878,9 @@ void PS3_Input_Frame(void)
                 continue;
             }
 
+#ifdef DREAMCAST
+            DC_SendButton(0, i, cur, in_menu);
+#else
             if (i == PS3_BTN_IDX_CROSS && in_menu) {
                 Com_QueueEvent(0, SE_KEY, K_ENTER,
                                cur ? qtrue : qfalse, 0, NULL);
@@ -676,11 +891,10 @@ void PS3_Input_Frame(void)
                 Com_QueueEvent(0, SE_KEY, q3_key_map[i],
                                cur ? qtrue : qfalse, 0, NULL);
             }
+#endif
         }
         ps3_btn_prev[i] = cur;
     }
-    if (!btn_cur[PS3_BTN_IDX_L1] && !btn_cur[PS3_BTN_IDX_R1])
-        aim_combo_held = 0;
     skip_buttons:;
 
     {
@@ -694,6 +908,10 @@ void PS3_Input_Frame(void)
         if (abs(rx_raw) < STICK_DEADZONE) rx_raw = 0;
         if (abs(ry_raw) < STICK_DEADZONE) ry_raw = 0;
 
+#ifdef DREAMCAST
+        int sticks[4] = { lx_raw, ly_raw, rx_raw, ry_raw };
+        DC_SendSticks(0, sticks, in_menu);
+#else
         if (in_menu) {
             if (lx_raw != 0 || ly_raw != 0) {
                 float fx = (float)lx_raw / (float)STICK_RANGE;
@@ -743,6 +961,7 @@ void PS3_Input_Frame(void)
                 ps3_axis_prev[3] = jry;
             }
         }
+#endif
     }
 
     /* Quit combo: Start + Select. */
@@ -760,6 +979,10 @@ void IN_Init(void *windowData)
 {
     (void)windowData;
 
+#ifdef DREAMCAST
+    /* ui_dc.c binds the pad when it sees one and the config has no pad binds. */
+    Cvar_Get("in_numGamepads", "1", CVAR_ROM);
+#else
     PS3_SetDefaultBind(K_JOY1,  "+moveup");      /* Cross    = jump */
     PS3_SetDefaultBind(K_JOY2,  "+movedown");    /* Circle   = crouch */
     PS3_SetDefaultBind(K_JOY3,  "weapprev");     /* Square */
@@ -783,6 +1006,7 @@ void IN_Init(void *windowData)
     PS3_SetDefaultBind(K_JOY10, "+scores");      /* R3 */
     PS3_SetDefaultBind(K_JOY11, "+scores");      /* Select */
 #endif
+#endif
 
     ps3_rumbleEnable = Cvar_Get("ps3_rumbleEnable", "1",   CVAR_ARCHIVE);
     ps3_rumbleScale  = Cvar_Get("ps3_rumbleScale",  "1.0", CVAR_ARCHIVE);
@@ -796,8 +1020,13 @@ void IN_Init(void *windowData)
     /* q3_ui's "right thumb speed" slider copies this into j_pitch/j_yaw when the
        Controls menu opens; unarchived, it came back as 0 after every launch. */
     Cvar_Get("joy_threshold", "0.011", CVAR_ARCHIVE);
+#ifdef DREAMCAST
+    Cvar_Set("j_forward", "-0.0039");   /* a full stick is a full run, so half a stick walks */
+    Cvar_Set("j_side",    "0.0039");
+#else
     Cvar_Set("j_forward", "-0.25");
     Cvar_Set("j_side",    "0.25");
+#endif
 
     ps3_log("IN_Init: default DS3 binds set");
 }

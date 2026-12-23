@@ -1570,8 +1570,13 @@ typedef enum {
 // these are sort of arbitrary limits.
 // the limits apply to the sum of all scenes in a frame --
 // the main view, all the 3D icons, etc
+#ifdef DREAMCAST	// four split screen views share these
+#define	MAX_POLYS		2400
+#define	MAX_POLYVERTS	12000
+#else
 #define	MAX_POLYS		600
 #define	MAX_POLYVERTS	3000
+#endif
 
 // all of the information needed by the back end must be
 // contained in a backEndData_t

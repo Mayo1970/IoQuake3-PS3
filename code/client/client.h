@@ -143,7 +143,15 @@ typedef struct {
 	entityState_t	parseEntities[MAX_PARSE_ENTITIES];
 } clientActive_t;
 
+#ifdef USE_SPLITSCREEN
+#define MAX_LOCAL_CLIENTS	4
+#define MAX_LOCAL_DEVICES	5	// keyboard and mouse, then four gamepads
+
+extern	clientActive_t		*cl_activePtr;
+#define cl	( *cl_activePtr )
+#else
 extern	clientActive_t		cl;
+#endif
 
 /*
 =============================================================================
@@ -267,7 +275,12 @@ typedef struct {
 	netchan_t	netchan;
 } clientConnection_t;
 
+#ifdef USE_SPLITSCREEN
+extern	clientConnection_t *cl_connPtr;
+#define clc	( *cl_connPtr )
+#else
 extern	clientConnection_t clc;
+#endif
 
 /*
 ==================================================================
@@ -531,6 +544,45 @@ void	CL_GlobalServers_f( void );
 void	CL_FavoriteServers_f( void );
 void	CL_Ping_f( void );
 qboolean CL_UpdateVisiblePings_f( int source );
+// Connection steps for qconsole.log, debug builds only
+#ifdef PS3_DEBUG
+#define NETLOG( ... )	Com_Printf( "[net] " __VA_ARGS__ )
+#else
+#define NETLOG( ... )
+#endif
+
+#ifdef CLASSIC
+void CL_CompatUserinfo( char *info );
+#endif
+
+#ifdef USE_SPLITSCREEN
+//
+// cl_split
+//
+extern	int			cl_local;		// local player that cl and clc belong to
+extern	int			cl_numLocals;
+extern	qboolean	cl_deviceIdle;	// the current input device has no player
+extern	int			cl_menuLocal;	// player that opened the menu
+
+void CL_SetLocal( int local );
+void CL_SetDevice( int device );
+int CL_KeyDevice( int key );
+qboolean CL_DeviceIsLocalTo( int device, int local );
+int CL_LocalForClient( int clientNum );
+int CL_LocalSlot( void );
+int CL_LocalQport( void );
+const char *CL_LocalUserinfo( void );
+void CL_CheckLocalUserinfo( void );
+cvar_t *CL_LocalCvar( cvar_t *var );
+void CL_SplitInit( void );
+void CL_SplitBegin( void );
+void CL_SplitEnd( void );
+void CL_SplitMapLoading( void );
+qboolean CL_SplitReady( void );
+void CL_SplitSetState( connstate_t state );
+void CL_SplitInitCGame( void );
+void CL_ClearLocalKeys( void );
+#endif
 
 
 //

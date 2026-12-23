@@ -271,11 +271,41 @@ void ps3gl_ClearStencil(GLint s)
     ps3gl.rs.clear_stencil = (uint32_t)s;
 }
 
+static void emit_scissor(gcmContextData *ctx)
+{
+    if (ps3gl.rs.scissor_enable) {
+        /* Clamp scissor to screen bounds (origin can be negative from
+         * sub-viewport rendering, e.g. Player Setup model preview). */
+        int sx = ps3gl.rs.scissor_x;
+        int sy = ps3gl.rs.scissor_y;
+        int sw = ps3gl.rs.scissor_w;
+        int sh = ps3gl.rs.scissor_h;
+        if (sx < 0) { sw += sx; sx = 0; }
+        if (sy < 0) { sh += sy; sy = 0; }
+        if (sw < 1) sw = 1;
+        if (sh < 1) sh = 1;
+        if (sx + sw > (int)ps3gl.screen_w) sw = (int)ps3gl.screen_w - sx;
+        if (sy + sh > (int)ps3gl.screen_h) sh = (int)ps3gl.screen_h - sy;
+        if (sw < 1) sw = 1;
+        if (sh < 1) sh = 1;
+        rsxSetScissor(ctx, (uint16_t)sx, (uint16_t)sy,
+                      (uint16_t)sw, (uint16_t)sh);
+    } else {
+        rsxSetScissor(ctx, 0, 0, ps3gl.screen_w, ps3gl.screen_h);
+    }
+}
+
 void ps3gl_Clear(GLbitfield mask)
 {
     gcmContextData *ctx = ps3gl_get_ctx();
     if (!ctx) return;
     uint32_t gcm_mask = 0;
+
+#ifdef DREAMCAST
+    /* The clear uses the scissor of the RSX, so a split screen view must send its own first. */
+    if (ps3gl.dirty & PS3GL_DIRTY_SCISSOR)
+        emit_scissor(ctx);
+#endif
 
     if (mask & GL_COLOR_BUFFER_BIT) {
         rsxSetClearColor(ctx, ps3gl.rs.clear_color);
@@ -389,26 +419,7 @@ void ps3gl_apply_states(void)
     }
 
     if (d & PS3GL_DIRTY_SCISSOR) {
-        if (ps3gl.rs.scissor_enable) {
-            /* Clamp scissor to screen bounds (origin can be negative from
-             * sub-viewport rendering, e.g. Player Setup model preview). */
-            int sx = ps3gl.rs.scissor_x;
-            int sy = ps3gl.rs.scissor_y;
-            int sw = ps3gl.rs.scissor_w;
-            int sh = ps3gl.rs.scissor_h;
-            if (sx < 0) { sw += sx; sx = 0; }
-            if (sy < 0) { sh += sy; sy = 0; }
-            if (sw < 1) sw = 1;
-            if (sh < 1) sh = 1;
-            if (sx + sw > (int)ps3gl.screen_w) sw = (int)ps3gl.screen_w - sx;
-            if (sy + sh > (int)ps3gl.screen_h) sh = (int)ps3gl.screen_h - sy;
-            if (sw < 1) sw = 1;
-            if (sh < 1) sh = 1;
-            rsxSetScissor(ctx, (uint16_t)sx, (uint16_t)sy,
-                          (uint16_t)sw, (uint16_t)sh);
-        } else {
-            rsxSetScissor(ctx, 0, 0, ps3gl.screen_w, ps3gl.screen_h);
-        }
+        emit_scissor(ctx);
     }
 
     if (d & PS3GL_DIRTY_VIEWPORT) {

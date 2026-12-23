@@ -329,6 +329,18 @@ void ps3gl_TexSubImage2D(GLenum target, GLint level, GLint xoff, GLint yoff,
     int src_bpp = gl_format_bpp(format);
     const uint8_t *src = (const uint8_t *)pixels;
 
+    /* Movies: whole words, because byte stores to VRAM defeat write-combining. RGBA -> ARGB is a rotate. */
+    if (src_bpp == 4 && xoff >= 0 && yoff >= 0 && xoff + w <= t->width && yoff + h <= t->height) {
+        for (int row = 0; row < h; row++) {
+            const uint32_t *s = (const uint32_t *)src + (size_t)row * w;
+            uint32_t *d = (uint32_t *)t->data + (size_t)(yoff + row) * t->width + xoff;
+            for (int col = 0; col < w; col++)
+                d[col] = (s[col] >> 8) | (s[col] << 24);
+        }
+        t->dirty = 1;
+        return;
+    }
+
     for (int row = 0; row < h; row++) {
         int dy = yoff + row;
         if (dy < 0 || dy >= t->height) continue;

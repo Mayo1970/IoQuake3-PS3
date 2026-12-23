@@ -37,6 +37,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifdef __PS3__
 extern void ps3_log(const char *msg);
 #endif
+#ifdef DREAMCAST
+#include "cl_sfd.h"
+#endif
 
 #define MAXSIZE				8
 #define MINSIZE				4
@@ -129,6 +132,9 @@ typedef struct {
 	int					playonwalls;
 	byte*				buf;
 	long				drawX, drawY;
+#ifdef DREAMCAST
+	sfd_t				*sfd;
+#endif
 } cin_cache;
 
 static cinematics_t		cin;
@@ -1281,6 +1287,13 @@ static void RoQShutdown( void ) {
 	Com_DPrintf("finished cinematic\n");
 	cinTable[currentHandle].status = FMV_IDLE;
 
+#ifdef DREAMCAST
+	if (cinTable[currentHandle].sfd) {
+		SFD_Close( cinTable[currentHandle].sfd );
+		cinTable[currentHandle].sfd = NULL;
+	}
+#endif
+
 	if (cinTable[currentHandle].iFile) {
 		FS_FCloseFile( cinTable[currentHandle].iFile );
 		cinTable[currentHandle].iFile = 0;
@@ -1330,6 +1343,50 @@ e_status CIN_StopCinematic(int handle) {
 	return FMV_EOF;
 }
 
+#ifdef DREAMCAST
+static e_status CIN_RunSFD( cin_cache *c ) {
+	int		thisTime = CL_ScaledMilliseconds();
+	int		width, height;
+
+	// after a stop or a slow frame the movie waits, or the decoder can never catch up
+	if ( thisTime - c->lastTime > 100 ) {
+		c->startTime += thisTime - c->lastTime - 100;
+	}
+	c->lastTime = thisTime;
+
+	if ( SFD_Run( c->sfd, thisTime - c->startTime, c->silent, c->buf, &c->dirty ) ) {
+#ifdef PS3_DEBUG
+		static int runs, total, worst;
+		int ms = CL_ScaledMilliseconds() - thisTime;
+
+		total += ms;
+		worst = MAX( worst, ms );
+		if ( ++runs == 300 ) {
+			Com_Printf( "[sfd] %s: %d ms average, %d ms worst per frame\n", c->fileName, total / runs, worst );
+			runs = total = worst = 0;
+		}
+#endif
+		return c->status;
+	}
+	if ( c->holdAtEnd ) {
+		c->status = FMV_IDLE;
+		return c->status;
+	}
+	if ( c->looping ) {
+		SFD_Close( c->sfd );
+		FS_Seek( c->iFile, 0, FS_SEEK_SET );
+		c->sfd = SFD_Open( c->iFile, &width, &height );
+		c->startTime = thisTime;
+		if ( c->sfd ) {
+			return c->status;
+		}
+	}
+	c->status = FMV_EOF;
+	RoQShutdown();
+	return FMV_EOF;
+}
+#endif
+
 /*
 ==================
 CIN_RunCinematic
@@ -1346,7 +1403,11 @@ e_status CIN_RunCinematic (int handle)
 
 	if (handle < 0 || handle>= MAX_VIDEO_HANDLES || cinTable[handle].status == FMV_EOF) return FMV_EOF;
 
+#ifdef DREAMCAST
+	if (cin.currentHandle != handle && !cinTable[handle].sfd) {
+#else
 	if (cin.currentHandle != handle) {
+#endif
 		currentHandle = handle;
 		cin.currentHandle = currentHandle;
 		cinTable[currentHandle].status = FMV_EOF;
@@ -1369,6 +1430,12 @@ e_status CIN_RunCinematic (int handle)
 	if (cinTable[currentHandle].status == FMV_IDLE) {
 		return cinTable[currentHandle].status;
 	}
+
+#ifdef DREAMCAST
+	if (cinTable[currentHandle].sfd) {
+		return CIN_RunSFD( &cinTable[currentHandle] );
+	}
+#endif
 
 	thisTime = CL_ScaledMilliseconds();
 	if (cinTable[currentHandle].shader && (abs(thisTime - cinTable[currentHandle].lastTime))>100) {
@@ -1529,11 +1596,30 @@ int CIN_PlayCinematic( const char *arg, int x, int y, int w, int h, int systemBi
 
 	initRoQ();
 					
+#ifdef DREAMCAST
+	if (COM_CompareExtension( name, ".sfd" )) {
+		cin_cache *c = &cinTable[currentHandle];
+
+		c->sfd = SFD_Open( c->iFile, &c->CIN_WIDTH, &c->CIN_HEIGHT );
+		c->drawX = c->CIN_WIDTH;
+		c->drawY = c->CIN_HEIGHT;
+		c->buf = cin.linbuf;
+		Com_Memset( cin.linbuf, 255, sizeof( cin.linbuf ) );	// the decoder does not write the alpha
+		c->startTime = c->lastTime = CL_ScaledMilliseconds();
+	} else
+#endif
 	FS_Read (cin.file, 16, cinTable[currentHandle].iFile);
 
 	RoQID = (unsigned short)(cin.file[0]) + (unsigned short)(cin.file[1])*256;
+#ifdef DREAMCAST
+	if (RoQID == 0x1084 || cinTable[currentHandle].sfd)
+#else
 	if (RoQID == 0x1084)
+#endif
 	{
+#ifdef DREAMCAST
+		if (!cinTable[currentHandle].sfd)
+#endif
 		RoQ_init();
 //		FS_Read (cin.file, cinTable[currentHandle].RoQFrameSize+8, cinTable[currentHandle].iFile);
 
@@ -1653,6 +1739,17 @@ void CIN_DrawCinematic (int handle) {
 	h = cinTable[handle].height;
 	buf = cinTable[handle].buf;
 	SCR_AdjustFrom640( &x, &y, &w, &h );
+
+#ifdef DREAMCAST
+	// The console movies are 4:3, so a wide screen gets black sides
+	if (cinTable[handle].sfd && cinTable[handle].alterGameState && w * 3 > h * 4) {
+		re.SetColor( g_color_table[0] );
+		re.DrawStretchPic( x, y, w, h, 0, 0, 0, 0, cls.whiteShader );
+		re.SetColor( NULL );
+		x += (w - h * 4 / 3) / 2;
+		w = h * 4 / 3;
+	}
+#endif
 
 	if (cinTable[handle].dirty && (cinTable[handle].CIN_WIDTH != cinTable[handle].drawX || cinTable[handle].CIN_HEIGHT != cinTable[handle].drawY)) {
 		int *buf2;

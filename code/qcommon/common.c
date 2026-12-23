@@ -2416,6 +2416,13 @@ void Com_Init( char *commandLine ) {
 	// add + commands from command line
 	if ( !Com_AddStartupCommands() ) {
 		// if the user didn't give any commands, run default action
+#ifdef DREAMCAST
+		// the disc plays its three movies at each start
+		if ( FS_ReadFile( "video/idlogo.sfd", NULL ) > 0 ) {
+			Cbuf_AddText( "cinematic idlogo.sfd\n" );
+			Cvar_Set( "nextmap", "cinematic raster.sfd; set nextmap cinematic idintro.sfd" );
+		} else
+#endif
 		if ( !com_dedicated->integer ) {
 #ifdef CINEMATICS_LOGO
 			Cbuf_AddText ("cinematic " CINEMATICS_LOGO "\n");

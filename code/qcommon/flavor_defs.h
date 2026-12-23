@@ -6,7 +6,17 @@
 #ifndef __FLAVOR_DEFS_H
 #define __FLAVOR_DEFS_H
 
-#if defined(STANDALONETA)
+#if defined(DREAMCAST)
+  #define PRODUCT_NAME              "Quake III Arena (Dreamcast)"
+  #define BASEGAME                  "dcq3"
+  #define CLIENT_WINDOW_TITLE       "Quake III: Dreamcast"
+  #define CLIENT_WINDOW_MIN_TITLE   "dcq3"
+  #define HOMEPATH_NAME_UNIX_LEGACY ".q3a"
+  #define HOMEPATH_NAME             "Quake3"
+  #define GAMENAME_FOR_MASTER       "Quake3Arena"
+  #define CONFIG_PREFIX             "q3config"
+  #define LEGACY_PROTOCOL
+#elif defined(STANDALONETA)
   #define STANDALONE
   #define PRODUCT_NAME              "Team Arena"
   #define BASEGAME                  "baseq3"

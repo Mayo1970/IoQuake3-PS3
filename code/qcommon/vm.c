@@ -86,9 +86,16 @@ void VM_Debug( int level ) {
 }
 
 void VM_Init( void ) {
+#ifdef DREAMCAST
+	// The disc has no QVMs, only the linked-in modules exist
+	Cvar_Get( "vm_cgame", "0", CVAR_ROM );
+	Cvar_Get( "vm_game", "0", CVAR_ROM );
+	Cvar_Get( "vm_ui", "0", CVAR_ROM );
+#else
 	Cvar_Get( "vm_cgame", "2", CVAR_ARCHIVE );	// !@# SHIP WITH SET TO 2
 	Cvar_Get( "vm_game", "2", CVAR_ARCHIVE );	// !@# SHIP WITH SET TO 2
 	Cvar_Get( "vm_ui", "2", CVAR_ARCHIVE );		// !@# SHIP WITH SET TO 2
+#endif
 #ifdef __PS3__
 #ifdef HAVE_VM_COMPILED
 	vmPS3.jit = Cvar_Get( "ps3_vmjit", XSTRING( PS3_VMJIT_DEFAULT ), 0 );
@@ -508,7 +515,7 @@ vm_t *VM_Restart(vm_t *vm, qboolean unpure)
 	return vm;
 }
 
-#if defined(PS3_NATIVE_GAME) || defined(PS3_NATIVE_CGAME)
+#if !defined(DREAMCAST) && (defined(PS3_NATIVE_GAME) || defined(PS3_NATIVE_CGAME))
 // Which gamedir's qagame.qvm the linked-in code is allowed to stand in for. TA's
 // game ships in missionpack (loaded via fs_game), not in BASEGAME's baseq3.
 #ifdef STANDALONETA
@@ -590,6 +597,17 @@ vm_t *VM_Create( const char *module, intptr_t (*systemCalls)(intptr_t *),
 
 	Q_strncpyz(vm->name, module, sizeof(vm->name));
 
+#ifdef DREAMCAST
+	// No qvm file to find first, so a pak cannot replace the module either
+	vm->dllHandle = Sys_LoadGameDll(module, &vm->entryPoint, VM_DllSyscall);
+	if(vm->dllHandle)
+	{
+		Com_Printf("%s: using linked-in native code\n", module);
+		vm->systemCall = systemCalls;
+		return vm;
+	}
+#endif
+
 	do
 	{
 		retval = FS_FindVM(&startSearch, filename, sizeof(filename), module, (interpret == VMI_NATIVE));
@@ -610,7 +628,7 @@ vm_t *VM_Create( const char *module, intptr_t (*systemCalls)(intptr_t *),
 		}
 		else if(retval == VMI_COMPILED)
 		{
-#if defined(PS3_NATIVE_GAME) || defined(PS3_NATIVE_CGAME)
+#if !defined(DREAMCAST) && (defined(PS3_NATIVE_GAME) || defined(PS3_NATIVE_CGAME))
 			// PS3 has no dll loader: qagame/cgame are linked into the EBOOT and only replace the qvm they were built from.
 			if(interpret == VMI_NATIVE && VM_PS3NativeAllowed(module, startSearch))
 			{

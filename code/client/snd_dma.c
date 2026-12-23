@@ -40,6 +40,7 @@ void S_Base_StopBackgroundTrack( void );
 #ifdef __PS3__
 #include <stdint.h>
 extern void PS3_SetRumble(uint8_t large, uint8_t small, int durationMs);
+extern void PS3_SetRumbleLocal(int local);
 extern void ps3_log(const char *msg);
 static int ps3_raw_overflow_logs = 0;
 static int ps3_raw_lead_logs = 0;
@@ -83,6 +84,16 @@ int   		s_paintedtime; 		// sample PAIRS
 static void PS3_RumbleForSfx(const char *name, int entityNum, qboolean localSound)
 {
     if (!name || !name[0]) return;
+
+#ifdef USE_SPLITSCREEN
+    if (cl_numLocals > 1) {
+        int local = localSound ? cl_local : CL_LocalForClient(entityNum);
+
+        if (local < 0) return;
+        PS3_SetRumbleLocal(local);
+        entityNum = listener_number;
+    }
+#endif
 
     if (localSound && strstr(name, "feedback/hit")) {
         PS3_SetRumble(80, 140, 90);
