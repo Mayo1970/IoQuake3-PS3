@@ -33,8 +33,6 @@ extern void Com_WriteConfiguration(void);
 
 #ifdef DREAMCAST
 /* The game modules are linked in, no fix-pak. */
-#elif defined(CLASSIC)
-#include "zpack_classic_embedded.h"
 #elif defined(ELITEFORCE)
 /* No fix-pak yet for this flavor (v1). */
 #elif defined(STANDALONERA)
@@ -269,32 +267,6 @@ static void PS3_ExtractBundledPak4(void)
 }
 #endif
 
-#if defined(CLASSIC) && !defined(DREAMCAST)
-static void PS3_ExtractBundledZpackClassic(void)
-{
-    char destpath[256];
-    snprintf(destpath, sizeof(destpath), "%s/baseq3/zpack-classic.pk3", ps3_base_path);
-
-    if (PS3_FileChecksum(destpath) == zpack_classic_data_csum) {
-        PS3LOG("zpack-classic.pk3 up to date, skipping");
-        return;
-    }
-
-    FILE *f = fopen(destpath, "wb");
-    if (!f) {
-        printf("[ps3] WARNING: could not write %s\n", destpath);
-        return;
-    }
-    size_t written = fwrite(zpack_classic_data, 1, zpack_classic_data_len, f);
-    fclose(f);
-    if (written == zpack_classic_data_len)
-        printf("[ps3] Extracted zpack-classic.pk3 -> baseq3\n");
-    else
-        printf("[ps3] WARNING: zpack-classic.pk3 write incomplete (%u/%u)\n",
-               (unsigned)written, zpack_classic_data_len);
-}
-#endif
-
 /* See ps3_account.h: this feeds Cvar_Get's default so cvar_restart keeps it.
  * Strip quotes/ctrl chars so the name can't break userinfo/cvar parsing. */
 static char ps3_nick[64];
@@ -363,9 +335,6 @@ int main(int argc, char *argv[])
 #endif
 #ifdef STANDALONETA
     PS3_ExtractBundledPak4();
-#endif
-#if defined(CLASSIC) && !defined(DREAMCAST)
-    PS3_ExtractBundledZpackClassic();
 #endif
 
     PS3LOG("boot: pak extract done");

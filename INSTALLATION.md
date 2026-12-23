@@ -3,7 +3,7 @@
 This port produces **five separate PS3 packages** from one source tree. Each
 is a standalone game/EBOOT with its own TITLE_ID — install only the ones you
 want. None of them include the copyrighted game data; you provide your own
-`.pk3` files, bought legally, and FTP them to the console.
+game files, bought legally, and FTP them to the console.
 
 ## What each build is
 
@@ -12,7 +12,7 @@ want. None of them include the copyrighted game data; you provide your own
 | **ioQuake3** | Quake III Arena | Full gameplay, bots, online/LAN multiplayer, mods via `fs_game` |
 | **Open Arena** | Free/open Q3A-compatible game | Same engine features, uses free OA game data — no retail purchase needed |
 | **Team Arena** | Q3A + the *Team Arena* mission pack | Adds TA's extra weapons/vehicles/game modes on top of ioQuake3 |
-| **Quake 3 Classic** | Q3A speaking the original 1999 protocol | Crossplay with Sega Dreamcast community servers; no mod support, pak0–pak2 only |
+| **Quake 3 Classic** | The Dreamcast version of Quake III Arena | Dreamcast maps, menus, music and movies; online play with Dreamcast consoles; split screen for up to 4 players |
 | **Elite Force** | Star Trek Voyager: Elite Force multiplayer | Retail EF holomatch gameplay |
 
 ## Where to get the required files
@@ -20,10 +20,10 @@ want. None of them include the copyrighted game data; you provide your own
 Buy the base game(s) legally, then copy the `.pk3` files from your
 install/disc into the paths below.
 
-- **Quake III Arena** (needed for ioQuake3, Team Arena, and Quake 3 Classic): [Here](https://www.gog.com/en/game/quake_iii_arena)
+- **Quake III Arena** (needed for ioQuake3 and Team Arena): [Here](https://www.gog.com/en/game/quake_iii_arena)
 - **Open Arena** [Here](https://openarena.ws/)
 - **Star Trek Voyager: Elite Force** (needed for Elite Force only): [Here](https://www.gog.com/en/game/star_trek_voyager_elite_force)
-- **Dreamcast community map pack**: [Here](https://lvlworld.com/download/id:999)
+- **Quake III Arena for Dreamcast** (needed for Quake 3 Classic only): your own US disc, converted with the [Dreamcast data converter](https://mayo1970.github.io/ioq3-dc/). See [Quake 3 Classic](#quake-3-classic-dreamcast).
 
 ---
 
@@ -38,7 +38,7 @@ Every build FTPs its EBOOT to its own TITLE_ID folder under
 /dev_hdd0/data/ioq3/<game dir(s) below>
 ```
 
-USB fallback: `/dev_usb000/quake3/<gamedir>/pak0.pk3` is also probed if the
+USB fallback: `/dev_usb000/quake3/<gamedir>/` is also probed if the
 HDD path is missing.
 
 Create `/dev_hdd0/data/ioq3/` via FTP before first boot.
@@ -76,24 +76,41 @@ Needs **both** Q3A's `baseq3` and Team Arena's `missionpack`:
 /dev_hdd0/data/ioq3/missionpack/pak0.pk3 … pak3.pk3
 ```
 
-## Quake 3 Classic (Dreamcast crossplay)
+## Quake 3 Classic (Dreamcast)
 
 TITLE_ID: `IOQCPS301`
 
-Only `pak0`–`pak2` are loaded (byte-identical to the Dreamcast data files);
-higher paks are ignored:
+This build uses the files of the Dreamcast disc, not the PC `.pk3` files. You
+make them from an image of your own disc.
+
+**What you need:** the US release (`MK-51061`, V0.800) as a **GDI** image: one
+`.gdi` file and all of its track files (`.bin` and `.raw`). CDI and CHD images
+do not work.
+
+1. Open the [Dreamcast data converter](https://mayo1970.github.io/ioq3-dc/) in
+   a browser on your computer. The conversion runs in the browser; your files
+   are not uploaded.
+2. Select the `.gdi` file **together with all of its track files**.
+3. Click **Convert** and wait. This can take a minute.
+4. Click **Download dcq3.zip**.
+5. Unzip the file on your computer. You get a folder named `dcq3`.
+6. FTP the whole `dcq3` folder to `/dev_hdd0/data/ioq3/`. Ignore step 4 on the
+   page ("Add it to the game"): it is for the PC version.
+
+The result must look like this:
 
 ```
-/dev_hdd0/data/ioq3/baseq3/pak0.pk3
-/dev_hdd0/data/ioq3/baseq3/pak1.pk3
-/dev_hdd0/data/ioq3/baseq3/pak2.pk3
+/dev_hdd0/data/ioq3/dcq3/default.cfg
+/dev_hdd0/data/ioq3/dcq3/*.pk3
+/dev_hdd0/data/ioq3/dcq3/music/
+/dev_hdd0/data/ioq3/dcq3/video/
 ```
 
-To play on Dreamcast community servers, also add the community map pack:
+You can also put the folder on a USB drive, as `quake3/dcq3`.
 
-```
-/dev_hdd0/data/ioq3/baseq3/dc-mappack.pk3
-```
+**If you used an older Quake 3 Classic:** the new PKG replaces it. The old one
+used `baseq3`; this one needs `dcq3`. ioQuake3 and Team Arena still need
+`baseq3`, so do not delete it if you use them.
 
 ## Elite Force
 

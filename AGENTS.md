@@ -43,7 +43,7 @@ A working PS3 port of [ioquake3](https://github.com/ioquake/ioq3) on the PSL1GHT
 homebrew SDK. PS3 has no GPU OpenGL driver, so the project ships a custom
 GL-1.1 → RSX/GCM translation layer (`code/gl/`). All upstream ioq3 sources are
 **vendored under `code/` and patched in place** — there is no external `../ioq3`
-checkout and no patch-script step. One source tree builds **six** PKGs (see
+checkout and no patch-script step. One source tree builds **five** PKGs (see
 below). It boots, renders, plays online/LAN/bots, has DS3 input + rumble, OSK,
 USB keyboard/mouse, cinematics, and OGG music.
 
@@ -67,13 +67,12 @@ USB keyboard/mouse, cinematics, and OGG music.
 | `make pkg` | ioQuake3 (Q3A) | *(none)* | `build/` | `IOQ3PS300` |
 | `make oa` / `make OA=1 pkg` | Open Arena | `STANDALONEOA` | `build_oa/` | `IOOAPS300` |
 | `make ta` / `make TA=1 pkg` | Team Arena | `STANDALONETA` | `build_ta/` | `IOTAPS300` |
-| `make classic` / `make CLASSIC=1 pkg` | Quake 3 Classic | `CLASSIC LEGACY_PROTOCOL` | `build_qc/` | `IOQCPS301` |
 | `make ef` / `make EF=1 pkg` | Elite Force | `ELITEFORCE LEGACY_PROTOCOL` | `build_ef/` | `IOEFPS300` |
-| `make dc` / `make DC=1 pkg` | Quake 3 Dreamcast (XMB: Quake 3 Classic) | `DREAMCAST USE_SPLITSCREEN CLASSIC LEGACY_PROTOCOL` | `build_dc/` | `IOQCPS301` |
+| `make dc` / `make DC=1 pkg` | Quake 3 Classic (the Dreamcast game; "DC" below) | `DREAMCAST USE_SPLITSCREEN CLASSIC LEGACY_PROTOCOL` | `build_dc/` | `IOQCPS301` |
 
 - All TITLE_IDs are **9 characters** — `CONTENT_ID`/PARAM.SFO APP_ID parsing on
   PS3 firmware expects exactly that length; a shorter/longer ID breaks PKG install.
-- `make all-flavors` builds all six PKGs (Q3/TA/OA/Classic/EF/DC) in sequence.
+- `make all-flavors` builds all five PKGs (Q3/TA/OA/EF/DC) in sequence.
 - `make clean` wipes all build dirs. Append `pkg` (installable PKG), `self`
   (raw SELF), or `install` (FTP-ready dir).
 - `make DEBUG=1` adds `-DPS3_DEBUG -g`, enables the `ps3_log()` file and
@@ -96,8 +95,8 @@ USB keyboard/mouse, cinematics, and OGG music.
   PS3-original — edit freely.
 - Files with upstream ioq3 names are vendored — keep changes minimal, guard with
   `#ifdef __PS3__` where practical.
-- All CLASSIC-only changes must be inside `#ifdef CLASSIC` and must not affect
-  Q3/OA/TA builds.
+- `CLASSIC` is the proto-43 net code, and only DC defines it. Its changes must be
+  inside `#ifdef CLASSIC` and must not affect Q3/OA/TA builds.
 - Stay at **`-O2`** globally — `-O3` breaks boot on this toolchain.
 - Keep **`-mno-altivec`** globally — AltiVec is enabled per-file only for
   `ps3_snd.c`.
@@ -155,7 +154,7 @@ margin was never free.
 - Anything that grows the EBOOT's loaded segments, the hunk, or the zone comes
   out of this pool. Budget it against the table above, not against "~47 MB free".
 - Loaded-segment totals with the native qagame and cgame, no JIT arena:
-  **Q3 26.34 MB**, **OA 28.93 MB**, **TA 29.67 MB**, Classic 23.01 MB, EF 22.63 MB,
+  **Q3 26.34 MB**, **OA 28.93 MB**, **TA 29.67 MB**, EF 22.63 MB,
   DC 36.24 MB (6.2 MB of it is `cl`/`clc` for four split screen players).
   The cgame blob's `.bss` is most of the cgame cost (Q3 1.5 MB, OA 3.7 MB, TA
   4.1 MB, TA's `ui_shared.c` menu pools); as a QVM that state was in the hunk.
@@ -238,8 +237,8 @@ at 64 KB** (`.got` in the linked ELF holds `*(.got .toc)`).
   `ppu-nm build/ioquake3_ps3.elf | grep -c r2off` must be **0**, and
   `ppu-readelf -SW build/ioquake3_ps3.elf | grep ' \.got '` must be < 0x10000.
 - Current `.got` per flavor (release), with the native qagame and cgame where
-  they apply: Q3 0x0F6D8 (2344 B left), TA 0x0F400 (3072), OA 0x0F628 (2520),
-  Classic 0x0F498 (2920), EF 0x0F3D0 (3120), DC 0x0F678 (2440); `DEBUG=1` adds ~200 B. **Every
+  they apply: Q3 0x0F5E0 (2592 B left), TA 0x0F308 (3320), OA 0x0F530 (2768),
+  EF 0x0F2D8 (3368), DC 0x0F590 (2672); `DEBUG=1` adds ~200 B. **Every
   flavor has under 4 KB left.** A new translation unit anywhere will trip the
   link guard.
 
@@ -400,7 +399,6 @@ at load; only runtime-generated code (JIT) is blocked. There is no dll loader.
   those are the engine-side trap/struct headers this repo already has. There is no
   Holomatch game source; linking `code/game` as EF's qagame would give Q3 rules,
   items and weapons and disagree with the retail EF `cgame.qvm`.
-- Classic keeps its QVMs: proto-43, and `code/game`/`code/cgame` do not match it.
 - `ui/menudef.h` at the repo root is required by `code/game` (`../../ui/menudef.h`).
 
 **Q3's, TA's and OA's cgame is native too** (`NATIVE_CGAME=1` → `-DPS3_NATIVE_CGAME`,
@@ -438,7 +436,7 @@ The rest of this section is the JIT, for `VMJIT=1` builds only.
 - The `.text` array is part of the EBOOT's loaded segments, so its size comes
   out of the ~47 MB pool (§Memory) even with `ps3_vmjit 0`. Slot sizes per
   flavor are `VMJIT_KB` ("ui cgame qagame", KB) in the Makefile: Q3 1.5 MB, TA
-  2.0, OA 1.75, Classic 2.5, EF 3.25 in total. Code is ~6 B per QVM op; a VM
+  2.0, OA 1.75, EF 3.25 in total. Code is ~6 B per QVM op; a VM
   whose code does not fit its slot stays interpreted. A compiled VM skips the
   interpreter's `codeLength*4` hunk copy (2.2–4.9 MB per flavor).
 - `vm_powerpc.c` is built with `-mminimal-toc` (8 B of main TOC). It emits
@@ -552,7 +550,7 @@ The rest of this section is the JIT, for `VMJIT=1` builds only.
 
 ---
 
-## Six-variant invariants (Q3 / OA / TA / Classic / EF / DC)
+## Five-variant invariants (Q3 / OA / TA / EF / DC)
 
 Getting these wrong causes networking or boot failures:
 
@@ -567,14 +565,14 @@ Getting these wrong causes networking or boot failures:
   `video/idlogo.roq`.
 - TA `BASEGAME` stays `"baseq3"`; it loads `missionpack` via `+set fs_game`.
   Setting `BASEGAME "missionpack"` crashes at `FS_CheckPak0`.
-- `FS_CheckPak0` is guarded off for OA/TA/Classic/EF (their pak checksums don't
-  match Q3's; Classic intentionally has only pak0–pak2).
+- `FS_CheckPak0` is guarded off for OA/TA/DC/EF (their pak checksums don't
+  match Q3's).
 - `md5.c` is compiled into all variants — `cl_guid` must be valid 32-char hex or
   OA's qagame rejects connect with "Invalid GUID".
 - If cvars misbehave after a gamename/protocol change, delete the on-PS3
   `*config.cfg` — stale configs override defaults.
-- **Classic = Dreamcast crossplay** (PROTOCOL_VERSION 43). It speaks proto-43,
-  which differs from ioq3's network protocol in non-obvious ways — packet
+- **`CLASSIC` = proto-43** (PROTOCOL_VERSION 43), the Dreamcast servers' protocol. It
+  differs from ioq3's network protocol in non-obvious ways — packet
   scramble instead of XOR encode, no Huffman on connect, no-key usercmds,
   `c == -1` → `clc_EOF`, plain (not pure) pak checksums. All of this is inside
   `#ifdef CLASSIC` across `net_chan.c`, `cl_net_chan.c`, `sv_net_chan.c`,
@@ -582,11 +580,10 @@ Getting these wrong causes networking or boot failures:
   the proto-43 logic is the PS4 port (`#ifdef CLASSIC`) and lilium-arena-classic
   (`#ifdef ELITEFORCE`). Full per-file change list is in git (commit `620038a`).
 - **DC = the Dreamcast game itself** (`code/dc/`, data dir `dcq3`). It defines
-  `CLASSIC` too, so it takes the whole proto-43 net code; `DREAMCAST` turns off
-  what only fits the PC paks and the modern cgame:
-  - No event translation (`Classic_*` in `msg.c` are identity): its game and
-    cgame already use the retail event numbers.
-  - No pak filter, no zpack, and the boot probe is `default.cfg`, not `pak0.pk3`.
+  `CLASSIC` too, so it takes the whole proto-43 net code:
+  - Its game and cgame use the retail event numbers, as proto-43 does. Do not add
+    an event translation.
+  - The boot probe is `default.cfg`, not `pak0.pk3`.
   - The disc has no QVMs. All three modules are native and `VM_Create` loads them
     before it looks for a file; `vm_*` are ROM 0.
   - The cgame reads extra `VM_Call` arguments: `CG_DRAW_ACTIVE_FRAME` needs
@@ -629,10 +626,10 @@ survive a PKG reinstall.
 ```
 /dev_hdd0/game/<TITLE_ID>/USRDIR/EBOOT.BIN   (+ PARAM.SFO, ICON0.PNG one level up)
 /dev_hdd0/data/ioq3/
-  ├── baseq3/pak0.pk3 …          ← Q3 + TA (bring your own paks; Classic = pak0–2)
+  ├── baseq3/pak0.pk3 …          ← Q3 + TA (bring your own paks)
   ├── missionpack/pak0–3.pk3     ← TA only
   ├── baseoa/pak0.pk3 …          ← OA only
-  ├── dcq3/default.cfg, pak0.pk3 …  ← DC only (dc_extract.py, then dc_merge_paks.py)
+  ├── dcq3/default.cfg, pak0.pk3 …  ← DC only (converter page in INSTALLATION.md, or dc_extract.py)
   ├── qkey                       ← auto-created at first boot (hashed → cl_guid)
   ├── q3config.cfg / oaconfig.cfg / …
   └── log*.txt                   ← debug builds only
@@ -646,11 +643,11 @@ Hardcoded path call sites to keep in sync: `ps3_log_path`, `ps3_base_path`,
 
 ## Bundled QVM fix-paks
 
-`fixes/baseq3/pak9-ps3.pk3` (Q3/TA), `fixes/missionpack/pak4-ps3.pk3` (TA), and
-`fixes/baseq3/zpack-classic.pk3` (Classic) are **prebuilt** `.pk3`s embedded into
+`fixes/baseq3/pak9-ps3.pk3` (Q3/TA) and `fixes/missionpack/pak4-ps3.pk3` (TA) are **prebuilt** `.pk3`s embedded into
 the EBOOT at build time (the Makefile's inline python `bin2c` step generates
 `*_embedded.h`) and auto-extracted to the game dir on boot via checksum compare.
-OA embeds nothing. No manual FTP needed after install.
+OA, EF and DC embed nothing. `files.c` skips `zpack-classic.pk3`: the removed
+PC-data Classic build left it in `baseq3` on consoles. No manual FTP needed after install.
 
 - pak9/pak4 carry the menu-field OSK fix (CROSS on a focused text field opens the
   OSK; Q3/OA deliver via `SE_CHAR` injection in `q3_ui/ui_mfield.c`, TA via direct
@@ -792,7 +789,7 @@ back correctly. **Leave the Makefile build as-is; do not migrate to CMake.**
 | "Invalid GUID" on OA connect | `md5.c` missing/stubbed; must be compiled in |
 | Networking 128 MB OOB read | PSL1GHT socket fd has bit 30 set; skip `FD_ISSET` when `fdr==NULL` (`net_ip.c`) |
 | UDP send returns ENOENT | PSL1GHT `sockaddr_in` has BSD `sin_len` at offset 0; set it |
-| Classic: "CL_ParseSnapshot invalid size" / garbled net | proto-43 needs `Netchan_(Un)ScramblePacket`; XOR encode must be off (`#if defined(LEGACY_PROTOCOL) && !defined(CLASSIC)`) |
+| DC: "CL_ParseSnapshot invalid size" / garbled net | proto-43 needs `Netchan_(Un)ScramblePacket`; XOR encode must be off (`#if defined(LEGACY_PROTOCOL) && !defined(CLASSIC)`) |
 | EF: retail QVM crashes/corrupts state on a trap call | Trap-number ABI mismatch in `sv_game.c`/`cl_cgame.c`/`cl_ui.c` — `gameImport_t`/`cgameImport_t`/`uiImport_t` ordinals differ from vanilla Q3, must route per ioEF's own enum, not vanilla's |
 | EF build fails on missing `pak9_ps3_embedded.h` | `ps3_main.c`'s embedded-pak `#include` ladder must have its own `#elif defined(ELITEFORCE)` arm (no fix-pak for this flavor) — don't let it fall into the plain-Q3 `#else` |
 | OA: `bad animation number: N` from cgame | Native qagame built from the wrong gamecode revision — the gamecode repo's `main` is OAX with 48 animations, retail 0.8.8 has 34. Vendor the `oa-0.8.8` branch (§QVM) |
@@ -801,7 +798,7 @@ back correctly. **Leave the Makefile build as-is; do not migrate to CMake.**
 | `cgame: pak checksum N is not a known retail cgame` on a stock install | `vmPS3NativeCgamePaks` (`vm.c`) is stale, usually after a `pak4-ps3.pk3` rebuild; add the new checksum (§QVM). On a mod or a server's own cgame pak it is expected |
 | Kicked as unpure from a pure server with the native cgame | The native branch in `VM_Create` skipped the `FS_ReadFileDir` of the qvm, so the pak never got `FS_CGAME_REF` (§QVM) |
 | Debug logging in a release PKG, or no log in a `DEBUG=1` PKG | `make` does not track flag changes and both share `$(BUILD)`. Switching `DEBUG` needs `make clean` or a separate `BUILD=` (§Build) |
-| EF: bots never respawn after death | `EA_Respawn()` (`code/botlib/be_ea.c`) sets `ACTION_RESPAWN`, but retail EF's `qagame.qvm` bot AI only tests `ACTION_ATTACK` — must set `ACTION_ATTACK` under `#ifdef ELITEFORCE` instead (Q3/OA/TA/Classic keep `ACTION_RESPAWN`) |
+| EF: bots never respawn after death | `EA_Respawn()` (`code/botlib/be_ea.c`) sets `ACTION_RESPAWN`, but retail EF's `qagame.qvm` bot AI only tests `ACTION_ATTACK` — must set `ACTION_ATTACK` under `#ifdef ELITEFORCE` instead (Q3/OA/TA keep `ACTION_RESPAWN`) |
 
 ---
 

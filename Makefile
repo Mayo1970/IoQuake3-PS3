@@ -1,5 +1,5 @@
 # ioquake3-PS3 Makefile, needs PS3DEV (and PSL1GHT, default PS3DEV). make [pkg|self|install|clean|all-flavors];
-# flavor: ta/oa/classic/ef/dc or TA=1 OA=1 CLASSIC=1 EF=1 DC=1, DEBUG=1 for logs; dirs build/ build_{ta,oa,qc,ef,dc}/
+# flavor: ta/oa/ef/dc or TA=1 OA=1 EF=1 DC=1, DEBUG=1 for logs; dirs build/ build_{ta,oa,ef,dc}/
 
 ifeq ($(strip $(PS3DEV)),)
   $(error "Set PS3DEV in your environment. export PS3DEV=/usr/local/ps3dev")
@@ -308,9 +308,6 @@ ifeq ($(FLAVOR),ta)
 else ifeq ($(FLAVOR),oa)
   VMJIT_KB := 768 1024 0
   VMJIT_DEFAULT := 0
-else ifeq ($(FLAVOR),classic)
-  VMJIT_KB := 768 768 1024
-  VMJIT_DEFAULT := 0
 else ifeq ($(FLAVOR),ef)
   VMJIT_KB := 1024 1024 1280
   VMJIT_DEFAULT := 0
@@ -327,7 +324,7 @@ IOQ3_SRCS  += code/qcommon/vm_powerpc.c
 endif
 
 #--- Linked-in native qagame (vm_game 0): Q3/TA build code/game (TA -DMISSIONPACK), OA its code/oa/.
-# Not EF (no Holomatch game source; ioEF ships Q3's) or Classic (proto-43 matches neither).
+# Not EF (no Holomatch game source; ioEF ships Q3's).
 # DC builds game, cgame and ui from code/dc/, and its disc has no QVM to fall back to, so there is no =0.
 ifneq ($(filter $(FLAVOR),q3 ta oa),)
   NATIVE_GAME ?= 1
@@ -674,16 +671,9 @@ $(BUILD)/pak4_ps3_embedded.h: fixes/missionpack/pak4-ps3.pk3
 	@echo "GEN $@"
 	@python3 -c "import sys; d=open(sys.argv[1],'rb').read(); n=sys.argv[2]; print('static const unsigned char '+n+'[] = {'+','.join(str(b) for b in d)+'};'); print('static const unsigned int '+n+'_len = '+str(len(d))+';'); print('static const unsigned int '+n+'_csum = '+str(sum(d))+'u;')" fixes/missionpack/pak4-ps3.pk3 pak4_ps3_data > $@
 
-$(BUILD)/zpack_classic_embedded.h: fixes/baseq3/zpack-classic.pk3
-	@mkdir -p $(dir $@)
-	@echo "GEN $@"
-	@python3 -c "import sys; d=open(sys.argv[1],'rb').read(); n=sys.argv[2]; print('static const unsigned char '+n+'[] = {'+','.join(str(b) for b in d)+'};'); print('static const unsigned int '+n+'_len = '+str(len(d))+';'); print('static const unsigned int '+n+'_csum = '+str(sum(d))+'u;')" fixes/baseq3/zpack-classic.pk3 zpack_classic_data > $@
-
 # Port-specific files need network shim
 ifeq ($(TA),1)
 PS3_MAIN_EMBEDDED_DEPS := $(BUILD)/pak9_ps3_embedded.h $(BUILD)/pak4_ps3_embedded.h
-else ifeq ($(CLASSIC),1)
-PS3_MAIN_EMBEDDED_DEPS := $(BUILD)/zpack_classic_embedded.h
 else ifeq ($(DC),1)
 PS3_MAIN_EMBEDDED_DEPS :=
 else ifeq ($(EF),1)
@@ -760,6 +750,6 @@ pkg: $(BUILD)/$(TARGET).elf
 
 #--- Clean -- wipes all flavor build dirs -----------------------------------------
 clean:
-	@rm -rf build/ build_oa/ build_ta/ build_qc/ build_ef/ build_dc/
+	@rm -rf build/ build_oa/ build_ta/ build_ef/ build_dc/
 	@rm -f $(ZLIB_H_COPY) $(ZCONF_H_COPY)
 	@echo "Cleaned."

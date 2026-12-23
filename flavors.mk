@@ -1,6 +1,6 @@
 #---------------------------------------------------------------------------------
-# Flavor selection (q3 is default; `make ta` / `make oa` / `make classic` / `make ef` / `make dc`
-# set TA/OA/CLASSIC/EF/DC=1)
+# Flavor selection (q3 is default; `make ta` / `make oa` / `make ef` / `make dc`
+# set TA/OA/EF/DC=1)
 #---------------------------------------------------------------------------------
 
 ifeq ($(MAKECMDGOALS),ta)
@@ -8,9 +8,6 @@ ifeq ($(MAKECMDGOALS),ta)
 endif
 ifeq ($(MAKECMDGOALS),oa)
   OA := 1
-endif
-ifeq ($(MAKECMDGOALS),classic)
-  CLASSIC := 1
 endif
 ifeq ($(MAKECMDGOALS),ef)
   EF := 1
@@ -35,14 +32,6 @@ else ifeq ($(OA),1)
   BUILD         := build_oa
   DEFINES_EXTRA := -DSTANDALONEOA
   ICON0_SUBDIR  := oa
-else ifeq ($(CLASSIC),1)
-  FLAVOR        := classic
-  TITLE         := Quake 3 Classic
-  TITLE_ID      := IOQCPS301
-  TARGET        := ioquake3_classic_ps3
-  BUILD         := build_qc
-  DEFINES_EXTRA := -DCLASSIC -DLEGACY_PROTOCOL
-  ICON0_SUBDIR  := qc
 else ifeq ($(EF),1)
   FLAVOR        := ef
   TITLE         := Elite Force
@@ -71,11 +60,10 @@ endif
 
 .DEFAULT_GOAL := all
 
-.PHONY: ta oa classic ef dc all-flavors
+.PHONY: ta oa ef dc all-flavors
 
 ta: all
 oa: all
-classic: all
 ef: all
 dc: all
 
@@ -83,6 +71,5 @@ all-flavors:
 	$(MAKE) pkg
 	$(MAKE) TA=1 pkg
 	$(MAKE) OA=1 pkg
-	$(MAKE) CLASSIC=1 pkg
 	$(MAKE) EF=1 pkg
 	$(MAKE) DC=1 pkg
