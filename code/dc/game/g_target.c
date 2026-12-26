@@ -185,7 +185,7 @@ void target_laser_think(gentity_t *self) {
 
     trap_Trace(&tr, self->s.origin, NULL, NULL, end, self->s.number, CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_CORPSE);
 
-    if (tr.entityNum) {
+    if (tr.entityNum != ENTITYNUM_NONE) {
         G_Damage(&g_entities[tr.entityNum], self, self->activator, self->movedir,
                     tr.endpos, self->damage, DAMAGE_NO_KNOCKBACK, MOD_TARGET_LASER);
     }

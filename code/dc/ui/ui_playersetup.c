@@ -618,7 +618,7 @@ int fn_8c0a521a(char *name, int *index, int *skin)
     int j;
     modelinfo_t *m;
 
-    strcpy(mdl, name);
+    Q_strncpyz(mdl, name, sizeof(mdl));
     p = strstr(mdl, "/");
     if (p) {
         *p++ = 0;
@@ -679,7 +679,7 @@ static void fn_8c0a5454(int player)
         c = 6;
     }
     g_8c521e80 = g_8c109ccc[c];
-    g_8c521e78 = Com_Clamp(0, 11, trap_Cvar_VariableValue(va("crosshair%d", player)));
+    g_8c521e78 = Com_Clamp(0, 10, trap_Cvar_VariableValue(va("crosshair%d", player)));
     g_8c521e7c = (int)Com_Clamp(0, 100, trap_Cvar_VariableValue(va("handicap%d", player))) % 100;
     trap_Cvar_VariableStringBuffer(va("model%d", player), model, 64);
     found = fn_8c0a5072(model, g_8c521ea8, g_8c522dc0, &g_8c522dc4);

@@ -75,5 +75,5 @@ void fn_8c09d02a(void)
 {
     fn_8c0ae940(skillShaders);
     fn_8c0ae7a0(&skillMenu, 0);
-    skillMenu.cursor = g_spSkill.integer - 1;
+    skillMenu.cursor = Com_Clamp(1, 5, g_spSkill.integer) - 1;
 }

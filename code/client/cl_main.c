@@ -782,7 +782,7 @@ void CL_Record_f( void ) {
 	clc.demowaiting = qtrue;
 
 	// write out the gamestate message
-#ifdef ELITEFORCE
+#if defined(CLASSIC) || defined(ELITEFORCE)
 	if(clc.compat)
 	{
 		MSG_InitOOB(&buf, bufData, sizeof(bufData));
@@ -796,7 +796,7 @@ void CL_Record_f( void ) {
 
 		// NOTE, MRE: all server->client messages now acknowledge
 		MSG_WriteLong( &buf, clc.reliableSequence );
-#ifdef ELITEFORCE
+#if defined(CLASSIC) || defined(ELITEFORCE)
 	}
 #endif
 
@@ -825,7 +825,7 @@ void CL_Record_f( void ) {
 		MSG_WriteDeltaEntity (&buf, &nullstate, ent, qtrue );
 	}
 
-#ifdef ELITEFORCE
+#if defined(CLASSIC) || defined(ELITEFORCE)
 	if(buf.compat)
 		MSG_WriteByte(&buf, 0);
 	else
@@ -834,7 +834,7 @@ void CL_Record_f( void ) {
 
 	// finished writing the gamestate stuff
 
-#ifdef ELITEFORCE
+#if defined(CLASSIC) || defined(ELITEFORCE)
 	if(!buf.compat)
 	{
 #endif
@@ -845,7 +845,7 @@ void CL_Record_f( void ) {
 
 		// finished writing the client packet
 		MSG_WriteByte( &buf, svc_EOF );
-#ifdef ELITEFORCE
+#if defined(CLASSIC) || defined(ELITEFORCE)
 	}
 #endif
 
@@ -990,7 +990,7 @@ void CL_ReadDemoMessage( void ) {
 	clc.serverMessageSequence = LittleLong( s );
 
 	// init the message
-#ifdef ELITEFORCE
+#if defined(CLASSIC) || defined(ELITEFORCE)
 	if(clc.compat)
 	{
 		MSG_InitOOB(&buf, bufData, sizeof(bufData));

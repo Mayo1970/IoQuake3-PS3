@@ -173,7 +173,7 @@ void G_RunMissile(gentity_t *ent) {
 
     if (tr.fraction != 1) {
         if (tr.surfaceFlags & SURF_NOIMPACT) {
-            if (ent->parent && ent->parent->client->hook == ent) {
+            if (ent->parent && ent->parent->client && ent->parent->client->hook == ent) {
                 ent->parent->client->hook = NULL;
             }
             G_FreeEntity(ent);

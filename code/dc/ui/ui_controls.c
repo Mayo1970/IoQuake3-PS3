@@ -63,11 +63,17 @@ static keyname_t g_8c10ac24[82];
 static preset_t g_8c10bc24[43];
 static preset_t *g_8c10bf80[5];
 
+// The menu shows two keys for each command; other keys that a command had when the menu opened stay here.
+static int hiddenKeys[256];
+static int hiddenPreset;
+static int keepHidden;
+
 void fn_8c0a690c(int n)
 {
     int i;
     preset_t *table;
 
+    keepHidden = n == hiddenPreset;
     table = g_8c10bf80[n];
     for (i = 0; ; i++) {
         if (!table[i].rec) {
@@ -867,6 +873,53 @@ static void fn_8c0a7d6e(int id, int *keys)
     }
 }
 
+// NULL if the command is not in the menu.
+static bindrec_t *FindBindRow(int id)
+{
+    int i;
+    row_t *it;
+
+    for (i = 0; i < 5; i++) {
+        for (it = g_8c10ac10[i]; it->label; it++) {
+            if (it->type == 0 && BD(it)->id == id) {
+                return BD(it);
+            }
+        }
+    }
+    return NULL;
+}
+
+static void FindHiddenKeys(void)
+{
+    int j, id;
+    bindrec_t *b;
+
+    for (j = 0; j < 256; j++) {
+        id = DC_GetBinding(g_8c522e28, j);
+        b = id ? FindBindRow(id) : NULL;
+        hiddenKeys[j] = b && (b->key1 == j || b->key2 == j) ? 0 : id;
+    }
+    hiddenPreset = g_8c522e18;
+    keepHidden = 1;
+}
+
+// A row with a free key had its keys removed by the player, so its hidden keys go too.
+static void RestoreHiddenKeys(void)
+{
+    int j;
+    bindrec_t *b;
+
+    for (j = 0; j < 256 && keepHidden; j++) {
+        if (!hiddenKeys[j] || DC_GetBinding(g_8c522e28, j)) {
+            continue;
+        }
+        b = FindBindRow(hiddenKeys[j]);
+        if (!b || b->key2 != -1) {
+            DC_SetBinding(g_8c522e28, j, hiddenKeys[j]);
+        }
+    }
+}
+
 static void fn_8c0a7e28(void)
 {
     row_t **group;
@@ -937,6 +990,7 @@ static void fn_8c0a7e28(void)
     } else {
         g_8c522e18 = i;
     }
+    FindHiddenKeys();
     g_8c522e1c = 0;
 }
 
@@ -971,6 +1025,7 @@ static void fn_8c0a7fa0(void)
             }
         }
     }
+    RestoreHiddenKeys();
     if (g_8c522e1c) {
         fn_8c0a6972();
     }

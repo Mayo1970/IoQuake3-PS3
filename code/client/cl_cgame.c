@@ -249,6 +249,22 @@ void CL_ConfigstringModified( void ) {
 }
 
 
+#ifdef ELITEFORCE
+// The text comes from the server, so it must not end the command and start another one.
+static void CL_AddErrDialog( const char *reason ) {
+	char	text[MAX_STRING_CHARS];
+	char	*c;
+
+	Q_strncpyz( text, reason, sizeof( text ) );
+	for ( c = text ; *c ; c++ ) {
+		if ( *c == '"' || *c == ';' || *c == '\n' || *c == '\r' ) {
+			*c = ' ';
+		}
+	}
+	Cbuf_AddText( va( "err_dialog \"%s\"\n", text ) );
+}
+#endif
+
 /*
 ===================
 CL_GetServerCommand
@@ -293,14 +309,14 @@ rescan:
 		if ( argc >= 2 )
 		{
 			#ifdef ELITEFORCE
-			Cbuf_AddText(va("err_dialog \"%s\"", Cmd_Argv(1)));
+			CL_AddErrDialog(Cmd_Argv(1));
 			#endif
 			Com_Error( ERR_SERVERDISCONNECT, "Server disconnected - %s", Cmd_Argv( 1 ) );
 		}
 		else
 		{
 			#ifdef ELITEFORCE
-			Cbuf_AddText(va("err_dialog \"%s\"", Cmd_Argv(1)));
+			CL_AddErrDialog("");
 			#endif
 			Com_Error( ERR_SERVERDISCONNECT, "Server disconnected" );
 		}

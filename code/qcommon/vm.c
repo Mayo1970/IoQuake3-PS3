@@ -326,6 +326,7 @@ vmHeader_t *VM_LoadQVM( vm_t *vm, qboolean alloc, qboolean unpure)
 {
 	int					dataLength;
 	int					i;
+	long				fileLength;
 	char				filename[MAX_QPATH];
 	union {
 		vmHeader_t	*h;
@@ -336,7 +337,7 @@ vmHeader_t *VM_LoadQVM( vm_t *vm, qboolean alloc, qboolean unpure)
 	Com_sprintf( filename, sizeof(filename), "vm/%s.qvm", vm->name );
 	Com_Printf( "Loading vm file %s...\n", filename );
 
-	FS_ReadFileDir(filename, vm->searchPath, unpure, &header.v);
+	fileLength = FS_ReadFileDir(filename, vm->searchPath, unpure, &header.v);
 
 	if ( !header.h ) {
 		Com_Printf( "Failed.\n" );
@@ -398,6 +399,28 @@ vmHeader_t *VM_LoadQVM( vm_t *vm, qboolean alloc, qboolean unpure)
 				"magic number in its header\n", filename);
 		return NULL;
 	}
+
+#ifdef __PS3__
+	// a server can send the qvm, so its header must not address data outside the file or wrap the sums
+	{
+		int64_t	initLength = (int64_t)header.h->dataLength + header.h->litLength;
+		int64_t	fileEnd = header.h->dataOffset + initLength;
+
+		if ( header.h->vmMagic == VM_MAGIC_VER2 ) {
+			fileEnd += header.h->jtrgLength;
+		}
+		if ( header.h->dataOffset < 0 || fileEnd > fileLength
+			|| header.h->codeOffset < 0 || (int64_t)header.h->codeOffset + header.h->codeLength > fileLength
+			|| initLength + header.h->bssLength > ( 1 << 28 ) )
+		{
+			VM_Free(vm);
+			FS_FreeFile(header.v);
+
+			Com_Printf(S_COLOR_YELLOW "Warning: %s has bad header\n", filename);
+			return NULL;
+		}
+	}
+#endif
 
 	// round up to next power of 2 so all data operations can
 	// be mask protected

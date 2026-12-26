@@ -267,14 +267,14 @@ void BotInputToUserCommand(bot_input_t *bi, usercmd_t *ucmd, int delta_angles[3]
     if (bi->actionflags & ACTION_CROUCH) ucmd->upmove -= 127;
 }
 
-void BotUpdateInput(bot_state_t *bs, int time) {
+void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time) {
     bot_input_t bi;
     int j;
 
     for (j = 0; j < 3; j++) {
         bs->viewangles[j] = AngleMod(bs->viewangles[j] + SHORT2ANGLE(bs->cur_ps.delta_angles[j]));
     }
-    BotChangeViewAngles(bs, (float) time / 1000);
+    BotChangeViewAngles(bs, (float) elapsed_time / 1000);
     trap_EA_GetInput(bs->client, (float) time / 1000, &bi);
     if (bi.actionflags & ACTION_RESPAWN) {
         if (bs->lastucmd.buttons & BUTTON_ATTACK) bi.actionflags &= ~(ACTION_RESPAWN|ACTION_ATTACK);
@@ -643,7 +643,7 @@ int BotAIStartFrame(int time) {
             continue;
         }
         if (g_entities[i].client->pers.connected == CON_CONNECTED) {
-            BotUpdateInput(botstates[i], time);
+            BotUpdateInput(botstates[i], time, elapsed_time);
             trap_BotUserCommand(botstates[i]->client, &botstates[i]->lastucmd);
         }
     }

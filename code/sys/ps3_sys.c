@@ -8,6 +8,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <ppu-asm.h>
 #include <unistd.h>
 #include <malloc.h>
 #include <math.h>
@@ -361,7 +362,8 @@ qboolean Sys_RandomBytes(byte *string, int len)
 {
     struct timeval tv;
     gettimeofday(&tv, NULL);
-    unsigned int seed = (unsigned int)(tv.tv_sec ^ tv.tv_usec);
+    /* The timebase differs between consoles that start with the same clock. */
+    unsigned int seed = (unsigned int)(tv.tv_sec ^ tv.tv_usec) ^ (unsigned int)__gettime();
     for (int i = 0; i < len; i++) {
         seed = seed * 1103515245 + 12345;
         string[i] = (byte)((seed >> 16) & 0xFF);
@@ -741,9 +743,6 @@ qboolean CL_CloseAVI(void)                     { return qfalse; }
 void     CL_TakeVideoFrame(void)               { }
 void     CL_WriteAVIVideoFrame(const byte *d, int s) { (void)d; (void)s; }
 void     CL_WriteAVIAudioFrame(const byte *d, int s) { (void)d; (void)s; }
-
-/* qkey is created in ps3_main.c; suppress the CD key dialog. */
-void __wrap_CL_GenerateQKey(void) {}
 
 /* __real_Com_Printf -> Sys_Print -> ps3_log already. Wrap kept for interposition. */
 extern void QDECL __real_Com_Printf(const char *fmt, ...) __attribute__((format(printf,1,2)));

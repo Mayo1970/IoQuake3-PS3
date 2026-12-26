@@ -210,13 +210,13 @@ void ps3gl_apply_vparams(const ps3gl_vparams_t *p)
 
 void ps3gl_SetVProg(int on)
 {
-    if ((uintptr_t)ps3gl_ptr > 0x1000)
+    if (ps3gl_ptr)
         ps3gl.vprog = on;
 }
 
 int ps3gl_VProgOn(void)
 {
-    return (uintptr_t)ps3gl_ptr > 0x1000 && ps3gl.vprog && ps3gl.vpgen.vp;
+    return ps3gl_ptr && ps3gl.vprog && ps3gl.vpgen.vp;
 }
 
 void ps3gl_VertexParams(const ps3gl_vparams_t *p)

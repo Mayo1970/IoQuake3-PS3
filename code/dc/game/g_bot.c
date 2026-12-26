@@ -68,6 +68,17 @@ static void AddBotToSpawnQueue(int clientNum, int delay) {
     ClientBegin(clientNum);
 }
 
+void G_RemoveQueuedBotBegin(int clientNum) {
+    int n;
+
+    for (n = 0; n < BOT_SPAWN_QUEUE_DEPTH; n++) {
+        if (botSpawnQueue[n].clientNum == clientNum) {
+            botSpawnQueue[n].spawnTime = 0;
+            return;
+        }
+    }
+}
+
 void G_QueueBotBegin(int clientNum) {
     AddBotToSpawnQueue(clientNum, botBeginDelay);
     botBeginDelay += BOT_BEGIN_DELAY_INCREMENT;

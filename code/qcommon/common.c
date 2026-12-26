@@ -379,7 +379,7 @@ void Com_Quit_f( void ) {
 // COMMAND LINE FUNCTIONS. + separates the commandLine string into console command lines; all valid:
 // "quake3 +set test blah +map test", "quake3 set test blah+map test", "quake3 set test blah + map test"
 
-#define	MAX_CONSOLE_LINES	32
+#define	MAX_CONSOLE_LINES	64	// the PS3 boot command line has more than 32
 int		com_numConsoleLines;
 char	*com_consoleLines[MAX_CONSOLE_LINES];
 

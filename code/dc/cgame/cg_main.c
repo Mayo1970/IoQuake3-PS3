@@ -375,7 +375,7 @@ void CG_RegisterMedia(void)
 
     DC_LoadingStep();
 
-    strcpy(items, fn_8c040c34(CS_ITEMS));
+    Q_strncpyz(items, fn_8c040c34(CS_ITEMS), sizeof(items));
 
     for (i = 1; i < bg_numItems; i++) {
         if (items[i] == '1') {

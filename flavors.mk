@@ -3,16 +3,16 @@
 # set TA/OA/EF/DC=1)
 #---------------------------------------------------------------------------------
 
-ifeq ($(MAKECMDGOALS),ta)
+ifneq ($(filter ta,$(MAKECMDGOALS)),)
   TA := 1
 endif
-ifeq ($(MAKECMDGOALS),oa)
+ifneq ($(filter oa,$(MAKECMDGOALS)),)
   OA := 1
 endif
-ifeq ($(MAKECMDGOALS),ef)
+ifneq ($(filter ef,$(MAKECMDGOALS)),)
   EF := 1
 endif
-ifeq ($(MAKECMDGOALS),dc)
+ifneq ($(filter dc,$(MAKECMDGOALS)),)
   DC := 1
 endif
 
@@ -62,10 +62,10 @@ endif
 
 .PHONY: ta oa ef dc all-flavors
 
-ta: all
-oa: all
-ef: all
-dc: all
+ta: pkg
+oa: pkg
+ef: pkg
+dc: pkg
 
 all-flavors:
 	$(MAKE) pkg

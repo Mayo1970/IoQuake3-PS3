@@ -1216,7 +1216,7 @@ int SV_SendDownloadMessages(void)
 		
 		if(cl->state && *cl->downloadName)
 		{
-#ifdef CLASSIC
+#if defined(CLASSIC) || defined(ELITEFORCE)
 			if(cl->compat)
 			{
 				MSG_InitOOB(&msg, msgBuffer, sizeof(msgBuffer));
@@ -1234,7 +1234,7 @@ int SV_SendDownloadMessages(void)
 
 			if(retval)
 			{
-#ifdef CLASSIC
+#if defined(CLASSIC) || defined(ELITEFORCE)
 				if(!msg.compat)
 #endif
 				MSG_WriteByte(&msg, svc_EOF);

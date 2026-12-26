@@ -779,7 +779,7 @@ static qboolean ParseStage( shaderStage_t *stage, char **text )
 				depthFuncBits = 0;
 			}
 #ifdef ELITEFORCE
-			if ( !Q_stricmp( token, "disable" ) )
+			else if ( !Q_stricmp( token, "disable" ) )
 			{
 				depthFuncBits = 0;
 			}

@@ -54,6 +54,7 @@ ps3gl_vertex_t *ps3gl_vring_alloc(int count, uint32_t *out_offset)
 
 void *ps3gl_vring_alloc_bytes(uint32_t needed, uint32_t *out_offset)
 {
+    if (!ps3gl.vring.base) return NULL;
     if (ps3gl.vring.head + needed > ps3gl.vring.seg_capacity) {
         /* Segment full for this frame -- refuse to wrap rather than stomp data the GPU hasn't
          * fetched yet (submission runs ahead of GPU execution). Should never trip; if it does, drop the batch, don't silently corrupt the frame. */

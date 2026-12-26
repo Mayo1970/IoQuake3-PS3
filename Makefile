@@ -562,7 +562,6 @@ LDFLAGS := \
   -Wl,--no-multi-toc \
   -L$(PSL1GHT_LIB) \
   -L$(PORTLIBS_LIB) \
-  -Wl,--wrap,CL_GenerateQKey \
   -Wl,--wrap,Com_Printf
 
 LIBS := \
@@ -576,6 +575,9 @@ ALL_SRCS := $(PS3_SRCS) $(IOQ3_SRCS) $(IOQ3_ZLIB_SRCS) $(IOQ3_JPEG_SRCS) $(IOQ3_
 OBJS     := $(patsubst %.c,$(BUILD)/%.o,$(ALL_SRCS))
 ASM_OBJS := $(patsubst %.S,$(BUILD)/%.o,$(PS3_ASM_SRCS))
 
+# Header dependencies: each object writes a .d file next to it (-include is after the rules)
+DEPFLAGS := -MMD -MP
+
 #--- Phony targets ----------------------------------------------------------------
 .PHONY: all clean pkg self install prebuild
 
@@ -583,8 +585,8 @@ all: $(BUILD)/$(TARGET).elf
 
 #--- Prebuild: copy zlib headers next to unzip.h ----------------------------------
 prebuild:
-	@cp $(ZLIB_DIR)/zlib.h $(ZLIB_H_COPY) 2>/dev/null || true
-	@test -f $(ZLIB_DIR)/zconf.h && cp $(ZLIB_DIR)/zconf.h $(ZCONF_H_COPY) || true
+	@cmp -s $(ZLIB_DIR)/zlib.h $(ZLIB_H_COPY) || cp $(ZLIB_DIR)/zlib.h $(ZLIB_H_COPY) 2>/dev/null || true
+	@test ! -f $(ZLIB_DIR)/zconf.h || cmp -s $(ZLIB_DIR)/zconf.h $(ZCONF_H_COPY) || cp $(ZLIB_DIR)/zconf.h $(ZCONF_H_COPY)
 
 #--- Link -------------------------------------------------------------------------
 $(BUILD)/$(TARGET).elf: prebuild $(ASM_OBJS) $(OBJS) $(GAME_NATIVE_OBJ) $(CGAME_NATIVE_OBJ) $(UI_NATIVE_OBJ)
@@ -595,7 +597,7 @@ ifeq ($(NATIVE_GAME),1)
 $(BUILD)/qagame/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "CC $< [qagame]"
-	@$(CC) $(GAME_CFLAGS) -c $< -o $@
+	@$(CC) $(GAME_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Plain ld, not gcc: the PSL1GHT gcc specs inject lv2.ld, which swallows the bracket script.
 # Then hide all game symbols but the entry points/brackets, so q_shared/Com_Printf can't clash.
@@ -614,7 +616,7 @@ ifeq ($(NATIVE_CGAME),1)
 $(BUILD)/cgame/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "CC $< [cgame]"
-	@$(CC) $(CGAME_CFLAGS) -c $< -o $@
+	@$(CC) $(CGAME_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Same partial link and symbol hiding as the qagame blob
 $(CGAME_NATIVE_OBJ): $(CGAME_OBJS) $(CGAME_LDS)
@@ -632,7 +634,7 @@ ifeq ($(NATIVE_UI),1)
 $(BUILD)/ui/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "CC $< [ui]"
-	@$(CC) $(UI_CFLAGS) -c $< -o $@
+	@$(CC) $(UI_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Same partial link and symbol hiding as the qagame blob
 $(UI_NATIVE_OBJ): $(UI_OBJS) $(UI_LDS)
@@ -652,13 +654,13 @@ ASFLAGS := -mno-altivec
 $(BUILD)/%.o: %.S
 	@mkdir -p $(dir $@)
 	@echo "AS $<"
-	@$(CC) $(ASFLAGS) -c $< -o $@
+	@$(CC) $(ASFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Default C rule
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "CC $<"
-	@$(CC) $(CFLAGS) -c $< -o $@
+	@$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # Bundled pk3 headers (generated per build flavor into $(BUILD)/)
 $(BUILD)/pak9_ps3_embedded.h: fixes/baseq3/pak9-ps3.pk3
@@ -678,8 +680,6 @@ else ifeq ($(DC),1)
 PS3_MAIN_EMBEDDED_DEPS :=
 else ifeq ($(EF),1)
 PS3_MAIN_EMBEDDED_DEPS :=
-else ifeq ($(RA),1)
-PS3_MAIN_EMBEDDED_DEPS :=
 else
 PS3_MAIN_EMBEDDED_DEPS := $(BUILD)/pak9_ps3_embedded.h
 endif
@@ -687,24 +687,24 @@ endif
 $(BUILD)/code/sys/ps3_main.o: code/sys/ps3_main.c $(PS3_MAIN_EMBEDDED_DEPS)
 	@mkdir -p $(dir $@)
 	@echo "CC $<"
-	@$(CC) $(CFLAGS) -DPS3_INCLUDE_NET -I$(BUILD) -c $< -o $@
+	@$(CC) $(CFLAGS) -DPS3_INCLUDE_NET -I$(BUILD) $(DEPFLAGS) -c $< -o $@
 
 $(BUILD)/code/qcommon/net_ip.o: code/qcommon/net_ip.c
 	@mkdir -p $(dir $@)
 	@echo "CC $<"
-	@$(CC) $(CFLAGS) -DPS3_INCLUDE_NET -c $< -o $@
+	@$(CC) $(CFLAGS) -DPS3_INCLUDE_NET $(DEPFLAGS) -c $< -o $@
 
 # VMX-enabled files: compiled with -maltivec instead of -mno-altivec
 $(BUILD)/code/audio/ps3_snd.o: code/audio/ps3_snd.c
 	@mkdir -p $(dir $@)
 	@echo "CC $< [vmx]"
-	@$(CC) $(CFLAGS_VMX) -c $< -o $@
+	@$(CC) $(CFLAGS_VMX) $(DEPFLAGS) -c $< -o $@
 
 # QVM JIT: its own TOC block (-mminimal-toc, see --no-multi-toc) and the code slot sizes
 $(BUILD)/code/qcommon/vm_powerpc.o: code/qcommon/vm_powerpc.c
 	@mkdir -p $(dir $@)
 	@echo "CC $< [jit]"
-	@$(CC) $(CFLAGS) -mminimal-toc $(VMJIT_CFLAGS) -c $< -o $@
+	@$(CC) $(CFLAGS) -mminimal-toc $(VMJIT_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 
 # common.c with overridden memory constants
@@ -714,7 +714,7 @@ $(BUILD)/code/qcommon/common.o: code/qcommon/common.c
 	@$(CC) $(CFLAGS) \
 	       -UMIN_COMHUNKMEGS -DMIN_COMHUNKMEGS=16 \
 	       -UMIN_DEDICATED_COMHUNKMEGS -DMIN_DEDICATED_COMHUNKMEGS=16 \
-	       -c $< -o $@
+	       $(DEPFLAGS) -c $< -o $@
 
 #--- self / install / pkg ---------------------------------------------------------
 self: $(BUILD)/$(TARGET).elf
@@ -747,6 +747,8 @@ pkg: $(BUILD)/$(TARGET).elf
 	@echo "Creating PKG..."
 	python3 $(PS3DEV)/bin/pkg.py --contentid $(CONTENT_ID) $(BUILD)/pkg/ $(BUILD)/$(TARGET).pkg
 	@echo "Done: $(BUILD)/$(TARGET).pkg"
+
+-include $(patsubst %.o,%.d,$(OBJS) $(ASM_OBJS) $(GAME_OBJS) $(CGAME_OBJS) $(UI_OBJS))
 
 #--- Clean -- wipes all flavor build dirs -----------------------------------------
 clean:

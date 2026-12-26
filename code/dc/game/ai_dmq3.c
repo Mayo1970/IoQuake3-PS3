@@ -588,8 +588,8 @@ void BotGoCamp(bot_state_t *bs, bot_goal_t *goal) {
 	memcpy(&bs->teamgoal, goal, sizeof(bot_goal_t));
 
 	camper = trap_Characteristic_BFloat(bs->character, CHARACTERISTIC_CAMPER, 0, 1);
-	if (camper > 0.99) bs->teamgoal_time = 99999;
-	else bs->teamgoal_time = 120 + 180 * camper + random() * 15;
+	if (camper > 0.99) bs->teamgoal_time = trap_AAS_Time() + 99999;
+	else bs->teamgoal_time = trap_AAS_Time() + 120 + 180 * camper + random() * 15;
 
 	bs->camp_time = trap_AAS_Time();
 

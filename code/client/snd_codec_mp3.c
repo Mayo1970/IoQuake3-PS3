@@ -134,7 +134,20 @@ snd_stream_t *S_MP3_CodecOpenStream(const char *filename)
 	stream->ptr = mp3;
 	stream->pos = 0;
 
+	// skip an ID3v2 tag: cover art makes it larger than readBuf, and the probe then finds no frame
+	{
+		byte tag[10];
+		int tagSize = 0;
+
+		if(FS_Read(tag, sizeof(tag), stream->file) == sizeof(tag) && !memcmp(tag, "ID3", 3))
+			tagSize = 10 + ((tag[6] & 127) << 21 | (tag[7] & 127) << 14 | (tag[8] & 127) << 7 | (tag[9] & 127))
+				+ ((tag[5] & 0x10) ? 10 : 0);
+		FS_Seek(stream->file, tagSize, FS_SEEK_SET);
+		stream->pos = tagSize;
+	}
+
 	// probe the first frame to fetch rate/channels
+	Com_Memset(&info, 0, sizeof(info));
 	S_MP3_FillBuffer(stream);
 
 	samples = mp3dec_decode_frame(&mp3->dec, mp3->readBuf + mp3->bufPos,

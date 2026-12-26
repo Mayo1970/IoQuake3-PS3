@@ -370,7 +370,7 @@ void Use_BinaryMover(gentity_t *ent, gentity_t *other, gentity_t *activator) {
 
     if (ent->moverState == MOVER_2TO1) {
         total = ent->s.pos.trDuration;
-        partial = level.time - ent->s.time;
+        partial = level.time - ent->s.pos.trTime;
         if (partial > total) {
             partial = total;
         }
@@ -385,7 +385,7 @@ void Use_BinaryMover(gentity_t *ent, gentity_t *other, gentity_t *activator) {
 
     if (ent->moverState == MOVER_1TO2) {
         total = ent->s.pos.trDuration;
-        partial = level.time - ent->s.time;
+        partial = level.time - ent->s.pos.trTime;
         if (partial > total) {
             partial = total;
         }

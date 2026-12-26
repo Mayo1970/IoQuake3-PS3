@@ -592,12 +592,12 @@ void SV_SendMessageToClient(msg_t *msg, client_t *client)
 }
 
 
-#ifdef CLASSIC
+#if defined(CLASSIC) || defined(ELITEFORCE)
 /*
 ===================
 SV_WriteDummySnapshotToClient
 
-Compat (proto 43): send a minimal snapshot during downloads so the client
+Compat (proto 43, EF retail): send a minimal snapshot during downloads so the client
 can update reliableAcknowledge without receiving full entity/playerstate data.
 ===================
 */

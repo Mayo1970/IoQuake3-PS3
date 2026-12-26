@@ -275,6 +275,9 @@ void ps3gl_TexImage2D(GLenum target, GLint level, GLint internalformat,
         if (t->data && (t->width != (uint16_t)width || t->height != (uint16_t)height)) {
             rsxFree(t->data);
             t->data = NULL;
+            /* if the new allocation fails, every unit that has this texture must unbind it */
+            for (int i = 0; i < PS3GL_MAX_TMUS; i++)
+                if (ps3gl.tmu[i].bound == t) ps3gl.tmu[i].dirty = 1;
         }
 
         t->width      = (uint16_t)width;

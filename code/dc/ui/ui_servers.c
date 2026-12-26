@@ -151,11 +151,16 @@ static void fn_8c0b487c(void)
         g_8c526a04.shader = g_8c525bf0;
     }
     p = g_8c526a04.players;
-    while (s && *s && *s != '\\' && g_8c526a04.numplayers < 4) {
+    while (s && *s && *s != '\\') {
         char *next = strchr(s, '\\');
 
         if (next) {
             *next++ = 0;
+        }
+        // The menu shows four players but the server can have more.
+        if (g_8c526a04.numplayers++ >= 4) {
+            s = next;
+            continue;
         }
         tok = COM_Parse(&s);
         p->score = Com_Clamp(0, 999, atoi(tok));
@@ -163,7 +168,6 @@ static void fn_8c0b487c(void)
         p->ping = Com_Clamp(0, 999, atoi(tok));
         tok = COM_Parse(&s);
         fn_8c0af84c(tok, 32, 11, p->name);
-        g_8c526a04.numplayers++;
         p++;
         s = next;
     }

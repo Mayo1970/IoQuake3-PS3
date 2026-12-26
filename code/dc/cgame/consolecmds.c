@@ -6,7 +6,7 @@ void CG_TargetCommand_f(void)
     char test[4];
 
     targetNum = fn_8c03fb5a();
-    if (!targetNum) {
+    if (targetNum == -1) {
         return;
     }
 

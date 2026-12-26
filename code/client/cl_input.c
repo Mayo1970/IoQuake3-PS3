@@ -440,6 +440,11 @@ static void CL_AimAssistUpdate( void ) {
 
 	info = cl.gameState.stringData + cl.gameState.stringOffsets[CS_SERVERINFO];
 	teamplay = ( atoi( Info_ValueForKey( info, "g_gametype" ) ) >= GT_TEAM );
+#ifdef STANDALONEOA
+	if ( atoi( Info_ValueForKey( info, "g_gametype" ) ) == 10 ) {
+		teamplay = qfalse;	// OA's GT_LMS has no teams
+	}
+#endif
 
 	found = qfalse;
 	bestDot = minDot;

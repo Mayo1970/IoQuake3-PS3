@@ -110,7 +110,7 @@ def main():
         sys.exit(1)
 
     params = [
-        ("APP_VER",         "02.10"),
+        ("APP_VER",         "02.20"),
         ("ATTRIBUTE",       0),
         ("BOOTABLE",        1),
         ("CATEGORY",        "HG"),
@@ -125,7 +125,7 @@ def main():
         ("SOUND_FORMAT",    279),
         ("TITLE",           title),
         ("TITLE_ID",        appid),
-        ("VERSION",         "02.10"),
+        ("VERSION",         "02.20"),
     ]
 
     sfo_data = make_sfo(params)

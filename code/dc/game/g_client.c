@@ -343,7 +343,8 @@ static void ClientCleanName(const char *in, char *out, int outSize) {
                 break;
             }
 
-            if (len == outSize - 2) {
+            // A color code needs room for its two characters and one more.
+            if (len > outSize - 3) {
                 break;
             }
 
@@ -365,7 +366,7 @@ static void ClientCleanName(const char *in, char *out, int outSize) {
         *out++ = ch;
         colorlessLen++;
         len++;
-        if (len == outSize - 1) {
+        if (len >= outSize - 1) {
             break;
         }
     }
@@ -457,12 +458,20 @@ void ClientUserinfoChanged(int clientNum) {
 
 char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot) {
     gclient_t *client;
+    char *value;
     char userinfo[MAX_INFO_STRING];
     gentity_t *ent;
 
     ent = &g_entities[clientNum];
 
     trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
+
+    if (!isBot && strcmp(Info_ValueForKey(userinfo, "ip"), "localhost")) {
+        value = Info_ValueForKey(userinfo, "password");
+        if (g_password.string[0] && Q_stricmp(g_password.string, "none") && strcmp(g_password.string, value)) {
+            return "Invalid password";
+        }
+    }
 
     ent->client = level.clients + clientNum;
     client = ent->client;
@@ -563,7 +572,8 @@ void ClientSpawn(gentity_t *ent) {
     } else if (g_gametype.integer == GT_CTF) {
         spawnPoint = SelectCTFSpawnPoint(client->sess.sessionTeam, client->pers.teamState.state, spawn_origin, spawn_angles);
     } else {
-        do {
+        // A map can have only spots that this client may not use, so the search has a limit.
+        for (i = 0; i < 100; i++) {
             if (!client->pers.initialSpawn && client->pers.localClient) {
                 client->pers.initialSpawn = qtrue;
                 spawnPoint = SelectInitialSpawnPoint(spawn_origin, spawn_angles);
@@ -579,7 +589,7 @@ void ClientSpawn(gentity_t *ent) {
             }
 
             break;
-        } while (1);
+        }
     }
     client->pers.teamState.state = TEAM_ACTIVE;
 
@@ -725,6 +735,8 @@ void ClientDisconnect(int clientNum) {
     gentity_t *ent;
     gentity_t *tent;
     int i;
+
+    G_RemoveQueuedBotBegin(clientNum);
 
     ent = g_entities + clientNum;
     if (!ent->client) {

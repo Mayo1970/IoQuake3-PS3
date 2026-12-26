@@ -494,7 +494,7 @@ void ClientThink_real(gentity_t *ent) {
 
     if (client->ps.stats[STAT_HEALTH] <= 0) {
         if (level.time > client->respawnTime) {
-            if (level.time - client->respawnTime > g_forcerespawn.integer * 1000) {
+            if (g_forcerespawn.integer > 0 && level.time - client->respawnTime > g_forcerespawn.integer * 1000) {
                 respawn(ent);
                 return;
             }
@@ -588,9 +588,9 @@ void ClientEndFrame(gentity_t *ent) {
     P_DamageFeedback(ent);
 
     if (level.time - ent->client->lastCmdTime > 1000) {
-        ent->s.eFlags |= EF_CONNECTION;
+        ent->client->ps.eFlags |= EF_CONNECTION;
     } else {
-        ent->s.eFlags &= ~EF_CONNECTION;
+        ent->client->ps.eFlags &= ~EF_CONNECTION;
     }
 
     ent->client->ps.stats[STAT_HEALTH] = ent->health;

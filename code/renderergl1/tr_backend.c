@@ -27,6 +27,14 @@ backEndState_t	backEnd;
 #ifdef __PS3__
 /* Forward declaration: set world-space clip plane directly in the ps3gl layer */
 extern void ps3gl_SetWorldClipPlane(float nx, float ny, float nz, float dist);
+
+/* ps3gl tests raw model vertices, so the world plane moves into the space of the entity. */
+static void RB_PS3_SetPortalPlane( const orientationr_t *or ) {
+	const cplane_t	*p = &backEnd.viewParms.portalPlane;
+
+	ps3gl_SetWorldClipPlane( DotProduct( or->axis[0], p->normal ), DotProduct( or->axis[1], p->normal ),
+		DotProduct( or->axis[2], p->normal ), p->dist - DotProduct( or->origin, p->normal ) );
+}
 #endif
 
 
@@ -504,7 +512,7 @@ void RB_BeginDrawingView (void) {
 #ifdef __PS3__
 		/* RSX has no fixed-function clip plane -- must feed ps3gl WORLD-space
 		 * plane[]. Use eye-space plane2/s_flipMatrix here and the sign flips: black mirror. */
-		ps3gl_SetWorldClipPlane(plane[0], plane[1], plane[2], plane[3]);
+		RB_PS3_SetPortalPlane( &backEnd.viewParms.world );
 #endif
 	} else {
 		qglDisable (GL_CLIP_PLANE0);
@@ -614,6 +622,11 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			}
 
 			qglLoadMatrixf( backEnd.or.modelMatrix );
+#ifdef __PS3__
+			if ( backEnd.viewParms.isPortal ) {
+				RB_PS3_SetPortalPlane( &backEnd.or );
+			}
+#endif
 
 			//
 			// change depthrange. Also change projection matrix so first person weapon does not look like coming
@@ -682,6 +695,11 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 	// go back to the world modelview matrix
 	qglLoadMatrixf( backEnd.viewParms.world.modelMatrix );
+#ifdef __PS3__
+	if ( backEnd.viewParms.isPortal ) {
+		RB_PS3_SetPortalPlane( &backEnd.viewParms.world );
+	}
+#endif
 	if ( depthRange ) {
 		qglDepthRange (0, 1);
 	}

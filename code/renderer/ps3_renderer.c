@@ -537,8 +537,8 @@ qboolean RB_PS3_SurfaceDeforms(void)
     ps3Deform.normal = qfalse;
     if (!shader->numDeforms || !ps3gl_VProgOn())
         return qfalse;
-    /* dlights, the fog pass, stencil shadows and the debug draws read the deformed arrays */
-    if (tess.dlightBits || tess.fogNum || r_shadows->integer == 2 || r_showtris->integer || r_shownormals->integer)
+    /* dlights, the fog pass, the mirror clip, stencil shadows and the debug draws read the deformed arrays */
+    if (backEnd.viewParms.isPortal || tess.dlightBits || tess.fogNum || r_shadows->integer == 2 || r_showtris->integer || r_shownormals->integer)
         return qfalse;
 
     Com_Memset(ps3Deform.df, 0, sizeof(ps3Deform.df));

@@ -76,7 +76,7 @@ USB keyboard/mouse, cinematics, and OGG music.
 - `make clean` wipes all build dirs. Append `pkg` (installable PKG), `self`
   (raw SELF), or `install` (FTP-ready dir).
 - `make DEBUG=1` adds `-DPS3_DEBUG -g`, enables the `ps3_log()` file and
-  `com_logfile 2`. Release writes no log file. **`make` keys off timestamps, not
+  `logfile 2`. Release writes no log file. **`make` keys off timestamps, not
   flags, and both configs share `$(BUILD)`** — going from `DEBUG=1` back to
   release without `make clean` (or a separate `BUILD=`) leaves debug objects in
   the PKG. Check with
@@ -317,7 +317,7 @@ ps3_main.c::main()
 | `r_customwidth/height` | `1280` / `720` | **720p is current** (see §Performance) |
 | `cl_allowDownload` | `1` | UDP pk3 downloads from servers |
 | `fs_game missionpack` | TA only | TA loads via fs_game; BASEGAME stays `baseq3` |
-| `com_logfile` | `2` debug / `0` release | ioq3's own qconsole.log writer |
+| `logfile` | `2` debug / `0` release | ioq3's own qconsole.log writer |
 
 ---
 

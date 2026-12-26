@@ -83,6 +83,8 @@ int numportalcacheupdates;
 
 int routingcachesize;
 int max_routingcachesize;
+// AAS_AreaRouteToGoalArea reads this cache while it allocates others, so it must not be freed
+static aas_routingcache_t *routingcacheinuse;
 
 //===========================================================================
 //
@@ -702,6 +704,9 @@ int AAS_FreeOldestCache(void)
 	for (cache = aasworld.oldestcache; cache; cache = cache->time_next) {
 		// never free area cache leading towards a portal
 		if (cache->type == CACHETYPE_AREA && aasworld.areasettings[cache->areanum].cluster < 0) {
+			continue;
+		}
+		if (cache == routingcacheinuse) {
 			continue;
 		}
 		break;
@@ -1723,6 +1728,7 @@ int AAS_AreaRouteToGoalArea(int areanum, vec3_t origin, int goalareanum, int tra
 	//
 	besttime = 0;
 	bestreachnum = -1;
+	routingcacheinuse = portalcache;
 	//the cluster the area is in
 	cluster = &aasworld.clusters[clusternum];
 	//find the portal of the area cluster leading towards the goal area
@@ -1765,6 +1771,7 @@ int AAS_AreaRouteToGoalArea(int areanum, vec3_t origin, int goalareanum, int tra
 			besttime = t;
 		} //end if
 	} //end for
+	routingcacheinuse = NULL;
 	if (bestreachnum < 0) {
 		return qfalse;
 	}

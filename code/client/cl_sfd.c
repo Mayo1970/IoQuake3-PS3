@@ -67,7 +67,8 @@ static void SFD_ReadSector( sfd_t *sfd ) {
 			if ( pos < end ) {
 				pos += ( sector[pos] & 0xf0 ) == 0x20 ? 5 : ( sector[pos] & 0xf0 ) == 0x30 ? 10 : 1;
 			}
-			if ( pos < end ) {
+			// without a usable header nothing reads the audio, so the buffer would grow to the end of the movie
+			if ( pos < end && ( type == 0xe0 || sfd->channels >= 0 ) ) {
 				plm_buffer_write( type == 0xe0 ? sfd->videoBuffer : sfd->audioBuffer, sector + pos, end - pos );
 			}
 		}

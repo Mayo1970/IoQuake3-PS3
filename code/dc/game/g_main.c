@@ -1,5 +1,6 @@
 /* g_main.c; the DC build keeps cvar pointers, has no log file and no bot interbreeding. */
 #include "g_local.h"
+#include "../shared/dc_info.h"
 
 
 typedef struct {
@@ -500,9 +501,46 @@ void BeginIntermission(void) {
     trap_SetConfigstring(CS_INTERMISSION, "2");
 }
 
+// The next arena of the menu list for this game type, in the same split screen group ("dc_map", "dc_ss2", "dc_ss4").
+static void NextArena(const char *mapname, char *next, int size) {
+    static const char *types[] = { "ffa", "tourney", "single", "team", "ctf" };
+    char map[MAX_QPATH];
+    fileHandle_t f;
+    int start, i;
+
+    Q_strncpyz(next, mapname, size);
+    if (g_gametype.integer < 0 || g_gametype.integer >= ARRAY_LEN(types)) {
+        return;
+    }
+    for (start = 0; start < DC_NUM_ARENAS; start++) {
+        if (!Q_stricmp(Info_ValueForKey(dc_arenaInfos[start], "map"), mapname)) {
+            break;
+        }
+    }
+    if (start == DC_NUM_ARENAS) {
+        return;
+    }
+    for (i = 1; i < DC_NUM_ARENAS; i++) {
+        char *info = dc_arenaInfos[(start + i) % DC_NUM_ARENAS];
+
+        if (!strstr(Info_ValueForKey(info, "type"), types[g_gametype.integer])) {
+            continue;
+        }
+        Q_strncpyz(map, Info_ValueForKey(info, "map"), sizeof(map));
+        if (Q_stricmpn(map, mapname, 6) || trap_FS_FOpenFile(va("maps/%s.bsp", map), &f, FS_READ) <= 0) {
+            continue;
+        }
+        trap_FS_FCloseFile(f);
+        Q_strncpyz(next, map, size);
+        return;
+    }
+}
+
 void ExitLevel(void) {
     int i;
     char *nextmap;
+    char mapname[MAX_QPATH];
+    char arena[MAX_QPATH];
 
     if (g_gametype.integer == GT_TOURNAMENT) {
         if (!level.restarted) {
@@ -517,7 +555,13 @@ void ExitLevel(void) {
     level.changemap = NULL;
     level.intermissiontime = 0;
     nextmap = Cvar_VariableString("nextmap");
-    if (!Q_stricmp(nextmap, Cvar_VariableString("mapname"))) {
+    Q_strncpyz(mapname, Cvar_VariableString("mapname"), sizeof(mapname));
+    // The engine sets nextmap to "map_restart 0" on each map, which is not a map name.
+    if (!nextmap[0] || !Q_stricmpn(nextmap, "map_restart", 11)) {
+        NextArena(mapname, arena, sizeof(arena));
+        nextmap = arena;
+    }
+    if (!Q_stricmp(nextmap, mapname)) {
         Cbuf_AddText("map_restart\n");
         level.restarted = qtrue;
         return;

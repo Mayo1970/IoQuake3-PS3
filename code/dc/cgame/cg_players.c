@@ -434,7 +434,7 @@ static qboolean CG_ScanForExistingClientInfo(clientInfo_t *ci)
     int i;
     modelCache_t *match;
 
-    for (match = cgs.modelCache, i = 0; i < cgs.maxclients; i++, match++) {
+    for (match = cgs.modelCache, i = 0; i < MAX_CLIENTS; i++, match++) {
         if (!match->inUse) {
             continue;
         }
@@ -457,7 +457,7 @@ static void CG_SetDeferredClientInfo(clientInfo_t *ci)
     modelCache_t *match;
 
     if (cgs.gametype >= GT_TEAM) {
-        for (match = cgs.modelCache, i = 0; i < cgs.maxclients; i++, match++) {
+        for (match = cgs.modelCache, i = 0; i < MAX_CLIENTS; i++, match++) {
             if (!match->inUse || Q_stricmp(ci->skinName, match->skinName)) {
                 continue;
             }
@@ -470,7 +470,7 @@ static void CG_SetDeferredClientInfo(clientInfo_t *ci)
         return;
     }
 
-    for (match = cgs.modelCache, i = 0; i < cgs.maxclients; i++, match++) {
+    for (match = cgs.modelCache, i = 0; i < MAX_CLIENTS; i++, match++) {
         if (!match->inUse) {
             continue;
         }

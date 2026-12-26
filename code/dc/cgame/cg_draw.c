@@ -51,7 +51,7 @@ void CG_ScanForCrosshairEntity(void)
     VectorCopy(g_client->refdef.vieworg, start);
     VectorMA(start, 8192, g_client->refdef.viewaxis[0], end);
     CG_Trace(&trace, start, vec3_origin, vec3_origin, end, g_client->snap->ps.clientNum, 0x2000001);
-    if (trace.entityNum >= MAX_SPLIT) {
+    if (trace.entityNum >= MAX_CLIENTS) {
         return;
     }
     content = trap_CM_PointContents(trace.endpos, 0);
@@ -206,7 +206,7 @@ void CG_DrawAttacker(void)
         return;
     }
     clientNum = g_client->predictedPlayerState.persistant[PERS_ATTACKER];
-    if (clientNum < 0 || clientNum >= MAX_SPLIT || clientNum == g_client->snap->ps.clientNum) {
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS || clientNum == g_client->snap->ps.clientNum) {
         return;
     }
     if (g_client->time <= g_client->attackerTime) {
@@ -368,7 +368,7 @@ void CG_DrawCrosshair(void)
             w *= f;
             h *= f;
         }
-        fn_8c0af2bc(g_client->refdef.x + 0.5 * (g_client->refdef.width - w), g_client->refdef.y + 0.5 * (g_client->refdef.height - h), w, h, -1, cgs.crosshairShader[g_client->drawCrosshair->integer - 1]);
+        fn_8c0af2bc(g_client->refdef.x + 0.5 * (g_client->refdef.width - w), g_client->refdef.y + 0.5 * (g_client->refdef.height - h), w, h, -1, cgs.crosshairShader[(int)Com_Clamp(1, NUM_CROSSHAIRS, g_client->drawCrosshair->integer) - 1]);
     }
 }
 

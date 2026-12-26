@@ -7,8 +7,8 @@
  * a 192-byte buffer overflow on every call.
  *
  * Our replacement ps3_setjmp.S (linked before libc) writes 328 bytes
- * using correct 64-bit std/ld instructions. We define jmp_buf as
- * double[64] (512 bytes) to fit either implementation safely.
+ * using correct 64-bit std/ld instructions. Never go back to newlib's:
+ * it also truncates the registers to 32 bits. The 512 bytes here are spare room.
  *
  * This header is found first due to -I ordering in the Makefile
  * (code/sys/include/ comes before system includes).

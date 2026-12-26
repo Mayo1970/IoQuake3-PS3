@@ -253,7 +253,6 @@ extern ps3gl_state_t *ps3gl_ptr;
 #define ps3gl (*ps3gl_ptr)
 
 gcmContextData *ps3gl_get_ctx(void);
-void ps3gl_restore_if_needed(void);
 
 /* Module init/shutdown */
 void ps3gl_init(gcmContextData *ctx, uint32_t w, uint32_t h);

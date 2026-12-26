@@ -79,10 +79,6 @@ static void R_JPGOutputMessage(j_common_ptr cinfo)
 }
 
 #ifdef __PS3__
-/* PPC64 GCC's longjmp corrupts the setjmp() frame it returns to -- the epilogue
- * restores regs from the wrecked stack, so we double-longjmp past the doomed helper straight to R_LoadJPG's untouched escape frame instead. */
-static jmp_buf *ps3_jpg_escape;  /* pointer to R_LoadJPG's escape jmp_buf */
-
 static void __attribute__((noinline)) R_LoadJPG_Decompress(
     const unsigned char *inbuf, int inlen,
     byte **out_pixels, int *out_w, int *out_h)
@@ -93,7 +89,7 @@ static void __attribute__((noinline)) R_LoadJPG_Decompress(
   unsigned int row_stride;
   unsigned int pixelcount, memcount;
   unsigned int sindex, dindex;
-  byte *out;
+  byte * volatile out = NULL;   /* set after setjmp, read after longjmp */
   byte *buf;
 
   Com_Memset(&cinfo, 0, sizeof(cinfo));
@@ -104,10 +100,10 @@ static void __attribute__((noinline)) R_LoadJPG_Decompress(
 
   if (setjmp(jerr.setjmp_buffer))
   {
-    /* Stack is corrupted here -- do NOT return, longjmp to R_LoadJPG's
-     * escape point or the epilogue reads garbage off the stack. */
-    longjmp(*ps3_jpg_escape, 1);
-    /* NOTREACHED */
+    jpeg_destroy_decompress(&cinfo);
+    if (out)
+      ri.Free(out);
+    return;
   }
 
   jpeg_create_decompress(&cinfo);
@@ -125,8 +121,7 @@ static void __attribute__((noinline)) R_LoadJPG_Decompress(
     )
   {
     jpeg_destroy_decompress(&cinfo);
-    longjmp(*ps3_jpg_escape, 2);
-    /* NOTREACHED */
+    return;
   }
 
   memcount = pixelcount * 4;
@@ -161,18 +156,14 @@ static void __attribute__((noinline)) R_LoadJPG_Decompress(
   jpeg_destroy_decompress(&cinfo);
 
   *out_pixels = out;
-  /* Normal return -- stack is fine on success path */
 }
 #endif /* __PS3__ */
 
 void R_LoadJPG(const char *filename, unsigned char **pic, int *width, int *height)
 {
 #ifdef __PS3__
-  /* PS3/PPC64: Two-level setjmp to survive libjpeg longjmp.
-   * See comment above R_LoadJPG_Decompress for full explanation. */
   int len;
   void *fbuffer = NULL;
-  jmp_buf escape;
 
   len = ri.FS_ReadFile ( ( char * ) filename, &fbuffer);
   if (!fbuffer || len <= 0) {
@@ -188,16 +179,6 @@ void R_LoadJPG(const char *filename, unsigned char **pic, int *width, int *heigh
       ri.FS_FreeFile(fbuffer);
       return;
     }
-  }
-
-  /* Set up escape point -- if libjpeg errors, we land here */
-  ps3_jpg_escape = &escape;
-  if (setjmp(escape))
-  {
-    /* libjpeg errored inside the helper. The helper longjmp'd here,
-     * bypassing its own corrupted epilogue. Our locals are fine. */
-    ri.FS_FreeFile(fbuffer);
-    return;
   }
 
   R_LoadJPG_Decompress((unsigned char *)fbuffer, len,

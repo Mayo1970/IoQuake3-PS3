@@ -183,7 +183,7 @@ void fn_8c098760(void)
         } else if (t > 1.0f) {
             f->x = rand() % 600 + 20;
             f->y = (g_8c51ec54[i ^ 1].y + ((rand() & 1) + 1) * 120) % 480;
-            f->start = uis.realtime + rand() * 1.0f / 32767 * 2000 + 1000;
+            f->start = uis.realtime + (rand() & 0x7fff) / 32767.0f * 2000 + 1000;
             f->color = g_8c1085dc[rand() % 6];
             f->type = rand() % 3;
             continue;

@@ -457,10 +457,18 @@ void fn_8c0aef24(int x, int y, font_t *font, unsigned int color, int style, cons
         x -= fn_8c0af67e(font, text, style) / 2;
     }
     hidden = 0;
+    n = 0;
     fx = x;
     codes = style & 0x300;
     for (;;) {
-        c = *text++;
+        // Style 256 text is 16 bits per character: the color, then the letter in the low byte.
+        if (style & 256) {
+            n = *(const short *)text;
+            c = n & 255;
+            text += sizeof(short);
+        } else {
+            c = *text++;
+        }
         if (!c) {
             break;
         }
@@ -509,9 +517,9 @@ void fn_8c0aef24(int x, int y, font_t *font, unsigned int color, int style, cons
         }
         cw = tw * font->scaleX;
         if (style & 256) {
-            n = *text++;
+            n >>= 8;
             if (!(style & 1024)) {
-                if ((signed char)n == -1) {
+                if (n == -1) {
                     draw = base;
                 } else {
                     draw = (g_8c10d910[n & 7] & 0xffffff00) | (color & 255);
@@ -645,13 +653,16 @@ int fn_8c0af67e(font_t *font, const char *text, int style)
     w = 0;
     codes = style & 512;
     for (;;) {
-        c = *text++;
+        if (style & 256) {
+            c = *(const short *)text & 255;
+            text += sizeof(short);
+        } else {
+            c = *text++;
+        }
         if (!c) {
             break;
         }
-        if (style & 256) {
-            text++;
-        } else if (codes && c == '^' && *text) {
+        if (!(style & 256) && codes && c == '^' && *text) {
             c = *text++;
             if (c != '^') {
                 continue;
@@ -720,7 +731,7 @@ void fn_8c0af764(const short *src, int size, int n, int colors, char *out)
 
     for (; size > 1 && n > 0 && *src; n--) {
         int c = *src++;
-        int col = (c >> 8) & 15;
+        int col = c >> 8;   // -1 is the default color, code "^/"
 
         if (colors) {
             if (col != cur) {

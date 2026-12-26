@@ -51,12 +51,11 @@ void G_InitSessionData(gclient_t *client, char *userinfo) {
             sess->sessionTeam = TEAM_BLUE;
         } else {
             value = Info_ValueForKey(userinfo, "model");
-            if ((p = strchr(value, '/')) != NULL) {
-                if (!Q_stricmp(p + 1, "red")) {
-                    sess->sessionTeam = TEAM_RED;
-                } else if (!Q_stricmp(p + 1, "blue")) {
-                    sess->sessionTeam = TEAM_BLUE;
-                }
+            p = strchr(value, '/');
+            if (p && !Q_stricmp(p + 1, "red")) {
+                sess->sessionTeam = TEAM_RED;
+            } else if (p && !Q_stricmp(p + 1, "blue")) {
+                sess->sessionTeam = TEAM_BLUE;
             } else {
                 sess->sessionTeam = PickTeam(client - level.clients);
             }

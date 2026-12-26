@@ -501,6 +501,7 @@ static void ApplyPlayerInput(qboolean all)
 
     for (player = 1; player < MAX_PLAYERS; player++) {
         vmCvar_t *vm = playerInput[player].vm;
+        char suffix[2] = { '0' + player, 0 };
         qboolean changed = all;
 
         for (i = 0; i < L_COUNT - L_RUN; i++) {
@@ -511,7 +512,7 @@ static void ApplyPlayerInput(qboolean all)
             }
         }
         if (changed) {
-            SetInput(va("%d", player), &vm[0], &vm[1], &vm[2], &vm[3], &vm[4], &vm[5]);
+            SetInput(suffix, &vm[0], &vm[1], &vm[2], &vm[3], &vm[4], &vm[5]);
         }
     }
 }
@@ -689,6 +690,10 @@ static void DrawWrapped(int y, unsigned int color, const char *text)
         if (text[n] && text[n] != '\n') {
             while (n > 1 && text[n] != ' ') {
                 n--;
+            }
+            // A word longer than the line has no space to break at.
+            if (text[n] != ' ') {
+                n = 40;
             }
         }
         Q_strncpyz(line, text, n + 1);

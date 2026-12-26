@@ -133,6 +133,10 @@ void MSG_WriteBits( msg_t *msg, int value, int bits ) {
 		if(msg->compat)
 		{
 			int write, leftover, nbits = bits, location;
+			if ( msg->bit + bits > msg->maxsize << 3 ) {
+				msg->overflowed = qtrue;
+				return;
+			}
 			if(bits < 32)
 				value &= ((1 << bits) - 1);
 			while(nbits)

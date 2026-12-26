@@ -25,7 +25,6 @@ extern void ps3_log(const char *msg);
 #define RSX_FB_COUNT 3
 
 static gcmContextData *ps3_gcm_context = NULL;
-static gcmContextData *ps3_gcm_context_backup = (gcmContextData *)0xDEAD;
 static u32 ps3_display_width  = 1280;
 static u32 ps3_display_height = 720;
 static u32 ps3_color_pitch    = 0;
@@ -128,7 +127,7 @@ void PS3_RSX_Init(void)
     void *host_addr = memalign(1024 * 1024, RSX_HOST_SIZE);
     if (!host_addr) {
         ps3_log("PS3_RSX_Init: FATAL memalign failed for IO buffer");
-        return;
+        exit(1);
     }
 
     {
@@ -178,7 +177,7 @@ void PS3_RSX_Init(void)
                 ps3_log("PS3_RSX_Init: gcmInitBody fallback succeeded");
             } else {
                 ps3_log("PS3_RSX_Init: FATAL all GCM init attempts failed");
-                return;
+                exit(1);    /* back to the XMB: nothing can draw an error */
             }
         }
     }
@@ -229,25 +228,12 @@ void PS3_RSX_Init(void)
         ps3_log(dbg);
     }
 
-    /* Backup context pointer. */
-    ps3_gcm_context_backup = ps3_gcm_context;
-
-    {
-        char dbg[256];
-        snprintf(dbg, sizeof(dbg),
-                 "PS3_RSX_Init: ctx=%p &ctx=%p backup=%p ps3gl_ptr=%p sizeof=%u",
-                 (void*)ps3_gcm_context,
-                 (void*)&ps3_gcm_context,
-                 (void*)ps3_gcm_context_backup,
-                 (void*)ps3gl_ptr,
-                 (unsigned)sizeof(ps3gl_state_t));
-        ps3_log(dbg);
-    }
 }
 
 void PS3_RSX_Shutdown(void)
 {
     ps3_current_rt = -1;
+    if (!ps3_gcm_context) return;
     ps3gl_shutdown();
 
     rsxFinish(ps3_gcm_context, 1);
@@ -281,12 +267,7 @@ static void PS3_RSX_WaitFlips(void)
 
 void PS3_RSX_BeginFrame(void)
 {
-    /* Restore from .data backup if corrupted */
-    if ((uintptr_t)ps3_gcm_context <= 0x1000
-        && (uintptr_t)ps3_gcm_context_backup > 0x1000)
-        ps3_gcm_context = ps3_gcm_context_backup;
-
-    if ((uintptr_t)ps3_gcm_context <= 0x1000) return;
+    if (!ps3_gcm_context) return;
 
     /* Block until a buffer is free to render into. ps3_prof gpu: this and the vring fence wait. */
     PS3_PROF_START(prof_gpu);
@@ -299,12 +280,7 @@ void PS3_RSX_BeginFrame(void)
 
 void PS3_RSX_EndFrame(void)
 {
-    /* Restore from .data backup if corrupted */
-    if ((uintptr_t)ps3_gcm_context <= 0x1000
-        && (uintptr_t)ps3_gcm_context_backup > 0x1000)
-        ps3_gcm_context = ps3_gcm_context_backup;
-
-    if ((uintptr_t)ps3_gcm_context <= 0x1000) return;
+    if (!ps3_gcm_context) return;
 
     ps3gl_end_frame();
 
@@ -339,7 +315,7 @@ void GLimp_Init(qboolean fixedFunction)
     glConfig.deviceSupportsGamma = qfalse;
     glConfig.textureCompression = TC_NONE;
     glConfig.numTextureUnits    = 2;    /* RSX supports multiple texture units */
-    glConfig.textureEnvAddAvailable = qtrue; /* We handle GL_ADD texenv mode */
+    glConfig.textureEnvAddAvailable = qfalse; /* the two-texture shader only multiplies; add stages draw in two passes */
 
     Q_strncpyz(glConfig.vendor_string, "Sony", sizeof(glConfig.vendor_string));
     Q_strncpyz(glConfig.renderer_string, "RSX Reality Synthesizer",

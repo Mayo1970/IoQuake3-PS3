@@ -1953,7 +1953,6 @@ void FS_FreeFile( void *buffer ) {
 		Com_Error( ERR_FATAL, "Filesystem call made without initialization" );
 	}
 	if ( !buffer ) {
-		Com_Printf("PS3_FREEFILENULL_DIAG: FS_FreeFile called with NULL, fs_loadStack=%d\n", fs_loadStack); /* PS3_FREEFILENULL_DIAG */
 		Com_Error( ERR_FATAL, "FS_FreeFile( NULL )" );
 	}
 	fs_loadStack--;

@@ -16,7 +16,7 @@ int Pickup_Powerup(gentity_t *ent, gentity_t *other) {
     int i;
     gclient_t *client;
 
-    if (!(ent->r.svFlags & 8) && (g_dmflags.integer & 0x80000)) {
+    if (!(other->r.svFlags & SVF_BOT) && (g_dmflags.integer & 0x80000)) {
         other->client->ps.powerups[ent->item->giTag] = 0x7fffffff;
     } else {
         if (!other->client->ps.powerups[ent->item->giTag]) {
@@ -158,7 +158,7 @@ int Pickup_Health(gentity_t *ent, gentity_t *other) {
     }
     other->client->ps.stats[STAT_HEALTH] = other->health;
 
-    if (ent->item->giTag == 100) {
+    if (ent->item->quantity == 100) {
         return RESPAWN_MEGAHEALTH;
     }
 

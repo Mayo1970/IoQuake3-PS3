@@ -35,8 +35,6 @@ extern void Com_WriteConfiguration(void);
 /* The game modules are linked in, no fix-pak. */
 #elif defined(ELITEFORCE)
 /* No fix-pak yet for this flavor (v1). */
-#elif defined(STANDALONERA)
-/* Runs on retail assets alone, no fix-pak. */
 #else
 #include "pak9_ps3_embedded.h"
 #ifdef STANDALONETA
@@ -154,13 +152,8 @@ void ps3_log(const char *msg)
  * on any port depending on how many devices are plugged in). */
 static char ps3_base_path[64] = "/dev_hdd0/data/ioq3";
 
-/* PS3_GAMEDIR is also the boot probe dir, as each flavor ships pak0.pk3 there. Rocket Arena's
- * "arena" has only mod paks on retail Q3A, so it probes baseq3; fs_game stays PS3_GAMEDIR. */
-#if defined(STANDALONERA)
-#define PS3_BOOT_PROBE_DIR "baseq3"
-#else
+/* PS3_GAMEDIR is also the boot probe dir, as each flavor ships pak0.pk3 there. */
 #define PS3_BOOT_PROBE_DIR PS3_GAMEDIR
-#endif
 /* dc_extract.py always writes default.cfg; its paks keep the disc names until dc_merge_paks.py runs. */
 #ifdef DREAMCAST
 #define PS3_BOOT_PROBE_FILE "/default.cfg"
@@ -215,7 +208,7 @@ static unsigned int PS3_FileChecksum(const char *path)
     return csum;
 }
 
-#if !defined(STANDALONEOA) && !defined(CLASSIC) && !defined(ELITEFORCE) && !defined(STANDALONERA)
+#if !defined(STANDALONEOA) && !defined(CLASSIC) && !defined(ELITEFORCE)
 static void PS3_ExtractBundledPak9(void)
 {
     char destpath[256];
@@ -239,7 +232,7 @@ static void PS3_ExtractBundledPak9(void)
         printf("[ps3] WARNING: pak9-ps3.pk3 write incomplete (%u/%u)\n",
                (unsigned)written, pak9_ps3_data_len);
 }
-#endif /* !STANDALONEOA && !CLASSIC && !ELITEFORCE && !STANDALONERA */
+#endif /* !STANDALONEOA && !CLASSIC && !ELITEFORCE */
 
 #ifdef STANDALONETA
 static void PS3_ExtractBundledPak4(void)
@@ -307,6 +300,24 @@ static void PS3_RunFrame(void)
     VM_ProfFrame(__gettime() - start);
 }
 
+/* Old versions wrote the same qkey on every console, so all had one cl_guid.
+ * Delete that file: CL_GenerateQKey then makes a random one. */
+static void PS3_RemoveFixedQKey(void)
+{
+    char path[256];
+    unsigned char buf[2048];
+    size_t len, i = 0;
+
+    snprintf(path, sizeof(path), "%s/qkey", ps3_base_path);
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    len = fread(buf, 1, sizeof(buf), f);
+    fclose(f);
+    while (i < len && buf[i] == (i & 0xFF)) i++;
+    if (len == sizeof(buf) && i == len)
+        remove(path);
+}
+
 int main(int argc, char *argv[])
 {
     (void)argc; (void)argv;
@@ -330,7 +341,7 @@ int main(int argc, char *argv[])
     }
     PS3LOG("Filesystem ready");
 
-#if !defined(STANDALONEOA) && !defined(CLASSIC) && !defined(ELITEFORCE) && !defined(STANDALONERA)
+#if !defined(STANDALONEOA) && !defined(CLASSIC) && !defined(ELITEFORCE)
     PS3_ExtractBundledPak9();
 #endif
 #ifdef STANDALONETA
@@ -413,31 +424,14 @@ int main(int argc, char *argv[])
         "+set fraglimit 0 "
         "+set timelimit 0 "
 #ifdef PS3_DEBUG
-        "+set com_logfile 2",
+        "+set logfile 2",
 #else
-        "+set com_logfile 0",
+        "+set logfile 0",
 #endif
         ps3_base_path, ps3_base_path
     );
 
-    /* Hashed by CL_UpdateGUID into cl_guid; OA QVM rejects empty guid. */
-    {
-        char qkeypath[256];
-        snprintf(qkeypath, sizeof(qkeypath), "%s/qkey", ps3_base_path);
-        FILE *kf = fopen(qkeypath, "rb");
-        if (kf) {
-            fclose(kf);
-        } else {
-            kf = fopen(qkeypath, "wb");
-            if (kf) {
-                unsigned char buf[2048];
-                for (int i = 0; i < 2048; i++) buf[i] = (unsigned char)(i & 0xFF);
-                fwrite(buf, 1, 2048, kf);
-                fclose(kf);
-                printf("[ps3] Created qkey file\n");
-            }
-        }
-    }
+    PS3_RemoveFixedQKey();
 
     printf("[ps3] Calling Com_Init...\n");
     PS3LOG("boot: entering Com_Init");

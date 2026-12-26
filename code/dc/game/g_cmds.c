@@ -405,7 +405,7 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText) {
         color = '5';
         break;
     case SAY_TELL:
-        if (target && g_gametype.integer >= GT_TEAM && target->client->sess.sessionTeam == ent->client->sess.sessionTeam &&
+        if (target && target->client && g_gametype.integer >= GT_TEAM && target->client->sess.sessionTeam == ent->client->sess.sessionTeam &&
             Team_GetLocationMsg(ent, location, sizeof(location)))
             Com_sprintf(name, sizeof(name), "^7[%s^7] (%s): ", ent->client->pers.netname, location);
         else
@@ -485,6 +485,9 @@ void Cmd_GameCommand_f(gentity_t *ent) {
         return;
     }
     if (order < 0 || (unsigned)order >= sizeof(gc_orders) / sizeof(char *)) {
+        return;
+    }
+    if (!g_entities[player].inuse || !g_entities[player].client) {
         return;
     }
     G_Say(ent, &g_entities[player], SAY_TELL, gc_orders[order]);

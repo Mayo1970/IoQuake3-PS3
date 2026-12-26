@@ -170,7 +170,7 @@ float AngleDifference(float ang1, float ang2);
 float BotChangeViewAngle(float angle, float ideal_angle, float speed);
 void BotChangeViewAngles(bot_state_t *bs, float thinktime);
 void BotInputToUserCommand(bot_input_t *bi, usercmd_t *ucmd, int delta_angles[3], int time);
-void BotUpdateInput(bot_state_t *bs, int time);
+void BotUpdateInput(bot_state_t *bs, int time, int elapsed_time);
 void BotAIRegularUpdate(void);
 int BotAI(int client, float thinktime);
 void BotScheduleBotThink(void);

@@ -301,11 +301,9 @@ void ps3gl_Clear(GLbitfield mask)
     if (!ctx) return;
     uint32_t gcm_mask = 0;
 
-#ifdef DREAMCAST
-    /* The clear uses the scissor of the RSX, so a split screen view must send its own first. */
+    /* The clear uses the scissor of the RSX, so each view must send its own first. */
     if (ps3gl.dirty & PS3GL_DIRTY_SCISSOR)
         emit_scissor(ctx);
-#endif
 
     if (mask & GL_COLOR_BUFFER_BIT) {
         rsxSetClearColor(ctx, ps3gl.rs.clear_color);

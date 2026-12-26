@@ -20,6 +20,7 @@ void ClientEndFrame(gentity_t *ent);
 /* g_bot.c */
 const char *G_GetArenaInfoByMap(const char *map);
 void G_CheckBotSpawn(void);
+void G_RemoveQueuedBotBegin(int clientNum);
 void G_QueueBotBegin(int clientNum);
 qboolean G_BotConnect(int clientNum, qboolean restart);
 void Svcmd_AddBot_f(void);

@@ -135,7 +135,8 @@ static void Netchan_ScramblePacket( msg_t *buf ) {
 	}
 }
 
-static void Netchan_UnScramblePacket( msg_t *buf ) {
+// Returns qfalse for a packet that is too long: a remote host sent it, so it must not stop the game.
+static qboolean Netchan_UnScramblePacket( msg_t *buf ) {
 	unsigned	seed;
 	int			i, j, c, mask, temp;
 	int			seq[MAX_PACKETLEN];
@@ -143,10 +144,10 @@ static void Netchan_UnScramblePacket( msg_t *buf ) {
 	seed = ( LittleLong( *(unsigned *)buf->data ) * 3 ) ^ ( buf->cursize * 123 ) ^ 0x87243987;
 	c = buf->cursize;
 	if ( c <= SCRAMBLE_START ) {
-		return;
+		return qtrue;
 	}
 	if ( c > MAX_PACKETLEN ) {
-		Com_Error( ERR_DROP, "MAX_PACKETLEN" );
+		return qfalse;
 	}
 
 	for (i = 0 ; i < c ; i++) {
@@ -167,6 +168,7 @@ static void Netchan_UnScramblePacket( msg_t *buf ) {
 	for (i = SCRAMBLE_START ; i < c ; i++) {
 		buf->data[i] ^= seq[i];
 	}
+	return qtrue;
 }
 #endif /* CLASSIC || ELITEFORCE */
 
@@ -337,8 +339,8 @@ qboolean Netchan_Process( netchan_t *chan, msg_t *msg ) {
 
 	// XOR unscramble all data in the packet after the header
 #if defined(CLASSIC) || defined(ELITEFORCE)
-	if(chan->compat)
-		Netchan_UnScramblePacket( msg );
+	if(chan->compat && !Netchan_UnScramblePacket( msg ))
+		return qfalse;
 #endif
 
 	// get sequence numbers

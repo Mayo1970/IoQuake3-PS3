@@ -396,7 +396,7 @@ static void fn_8c0a63b0(int n)
     min = 0;
     c = Com_Clamp(min, 6.0f, trap_Cvar_VariableValue(va("color%d", n)) - 1);
     g_8c522dd4 = g_8c109ccc[c];
-    g_8c522ddc = Com_Clamp(min, 11.0f, trap_Cvar_VariableValue(va("crosshair%d", n)));
+    g_8c522ddc = Com_Clamp(min, 10.0f, trap_Cvar_VariableValue(va("crosshair%d", n)));
     g_8c522dd8 = (int)Com_Clamp(min, 100.0f, trap_Cvar_VariableValue(va("handicap%d", n))) % 100;
     g_8c522de0 = trap_Cvar_VariableValue(va("statusbar%d", n));
     g_8c522de4 = trap_Cvar_VariableValue(va("messages%d", n));

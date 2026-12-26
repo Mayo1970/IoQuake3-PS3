@@ -365,7 +365,7 @@ typedef struct cgs_s {
     qhandle_t inlineDrawModel[256];
     vec3_t inlineModelMidpoints[256];
     clientInfo_t clientinfo[MAX_CLIENTS];
-    modelCache_t modelCache[4];
+    modelCache_t modelCache[MAX_CLIENTS];
     cg_t *localCg[MAX_CLIENTS];
     qhandle_t redFlagModel;
     qhandle_t blueFlagModel;

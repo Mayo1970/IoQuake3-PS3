@@ -102,9 +102,6 @@
  * config outranks the boot cmdline. 6 => 18.1 MB, 8 => 24.2 MB, which hung lv2. See CLAUDE.md §Memory. */
 #define PS3_MAX_COMSOUNDMEGS      6
 
-#ifndef MAX_RELIABLE_COMMANDS
-#define MAX_RELIABLE_COMMANDS   32      /* stock: 64 */
-#endif
 #ifndef PACKET_BACKUP
 #define PACKET_BACKUP           32
 #endif

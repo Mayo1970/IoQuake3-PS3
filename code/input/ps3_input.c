@@ -105,14 +105,12 @@ void PS3_SetRumble(uint8_t large, uint8_t small_motor, int durationMs)
     if (scale > 1.0f) scale = 1.0f;
 
     int lg = (int)(large       * scale);
-    int sm = (int)(small_motor * scale);
     if (lg > 255) lg = 255;
-    if (sm > 255) sm = 255;
 
     padActParam act;
     memset(&act, 0, sizeof(act));
     act.large_motor = (uint8_t)lg;
-    act.small_motor = (sm > 0) ? 1 : 0;
+    act.small_motor = (small_motor && scale > 0.0f) ? 1 : 0;    /* on/off only, so the scale must not round it to 0 */
     PS3_SendRumble(&act, qfalse);
 
     int now    = Sys_Milliseconds();
@@ -262,6 +260,50 @@ static void DC_ReleasePad(int slot)
     if (slot == 0)
         memset(ps3_btn_prev, 0, sizeof(ps3_btn_prev));
 }
+#else
+static int s_pad_down[NUM_PS3_BUTTONS];     /* the key that each held button sent, 0 = none */
+
+/* The release must name the pressed key: Cross and Circle send other keys in a menu. */
+static void PS3_SendButton(int button, int cur, int in_menu)
+{
+    int *down = &s_pad_down[button];
+
+    if (cur && !*down) {
+        *down = q3_key_map[button];
+        if (in_menu && button == 0) *down = K_ENTER;    /* Cross */
+        if (in_menu && button == 1) *down = K_ESCAPE;   /* Circle */
+        Com_QueueEvent(0, SE_KEY, *down, qtrue, 0, NULL);
+    } else if (!cur && *down) {
+        Com_QueueEvent(0, SE_KEY, *down, qfalse, 0, NULL);
+        *down = 0;
+    }
+}
+
+/* value = left x, left y, right x, right y. A held stick goes out every frame,
+ * because a map change clears the engine's axes. */
+static void PS3_SendAxes(const int *value)
+{
+    static const int axis_num[4] = { 0, 1, 4, 3 };
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        if (value[i] || ps3_axis_prev[i])
+            Com_QueueEvent(0, SE_JOYSTICK_AXIS, axis_num[i], value[i], 0, NULL);
+        ps3_axis_prev[i] = value[i];
+    }
+}
+
+static const int s_axes_center[4];
+
+static void PS3_ReleasePad(void)
+{
+    int i;
+
+    for (i = 0; i < NUM_PS3_BUTTONS; i++)
+        PS3_SendButton(i, 0, 0);
+    PS3_SendAxes(s_axes_center);
+    memset(ps3_btn_prev, 0, sizeof(ps3_btn_prev));
+}
 #endif
 
 /* -- USB Keyboard -- */
@@ -391,7 +433,7 @@ static void KB_Frame(qboolean syncOnly)
     if (!s_kb_connected || found_port != s_kb_port) {
         int rc_ct;
         if (s_kb_connected && !syncOnly) KB_ReleaseAll();
-        /* Skip ioKbSetReadMode; it silently breaks codetype. */
+        /* The code type must come first: the other order gives no input at all. */
         {
             int rc_rm;
             rc_ct = ioKbSetCodeType(found_port, KB_CODETYPE_RAW);
@@ -460,7 +502,9 @@ static void KB_Frame(qboolean syncOnly)
             Com_QueueEvent(0, SE_KEY, q3key, pressed, 0, NULL);
             if (pressed) {
                 ascii = ioKbCnvRawCode(KB_MAPPING_101, data.mkey, s_kb_led, (u16)k);
-                if (ascii >= 32 && ascii < 127)
+                if (q3key == K_BACKSPACE)
+                    ascii = 8;      /* the text fields delete on this character, not on the key */
+                if (ascii == 8 || (ascii >= 32 && ascii < 127))
                     Com_QueueEvent(0, SE_CHAR, (int)ascii, 0, 0, NULL);
             }
         }
@@ -763,7 +807,19 @@ void PS3_Input_Frame(void)
         if (ps3_pad_info.status[ps3_active_pad_port] &&
             ioPadGetData(ps3_active_pad_port, &ps3_pad_data) == 0) {
             read_buttons(&ps3_pad_data, ps3_btn_prev);
+            /* a release still goes out, or the button stays held after the OSK */
+            for (i = 0; i < NUM_PS3_BUTTONS; i++) {
+                if (ps3_btn_prev[i] || i == 6 || i == 7) continue;
+#ifdef DREAMCAST
+                DC_SendButton(0, i, 0, qfalse);
+#else
+                PS3_SendButton(i, 0, 0);
+#endif
+            }
         }
+#ifndef DREAMCAST
+        PS3_SendAxes(s_axes_center);
+#endif
         return;
     }
 
@@ -775,6 +831,10 @@ void PS3_Input_Frame(void)
 #endif
 
     if (ps3_pad_info.status[ps3_active_pad_port] == 0) {
+#ifndef DREAMCAST
+        if (ps3_pad_connected)
+            PS3_ReleasePad();
+#endif
         ps3_pad_connected = qfalse;
         return;
     }
@@ -882,10 +942,8 @@ void PS3_Input_Frame(void)
         }
         PS3_SetRumble(200, 1, 150);
 
-        if (ps3_btn_prev[PS3_BTN_IDX_L1])
-            Com_QueueEvent(0, SE_KEY, q3_key_map[PS3_BTN_IDX_L1], qfalse, 0, NULL);
-        if (ps3_btn_prev[PS3_BTN_IDX_R1])
-            Com_QueueEvent(0, SE_KEY, q3_key_map[PS3_BTN_IDX_R1], qfalse, 0, NULL);
+        PS3_SendButton(PS3_BTN_IDX_L1, 0, 0);
+        PS3_SendButton(PS3_BTN_IDX_R1, 0, 0);
         aim_combo_held = 1;
     }
 #endif
@@ -923,16 +981,7 @@ void PS3_Input_Frame(void)
 #ifdef DREAMCAST
             DC_SendButton(0, i, cur, in_menu);
 #else
-            if (i == PS3_BTN_IDX_CROSS && in_menu) {
-                Com_QueueEvent(0, SE_KEY, K_ENTER,
-                               cur ? qtrue : qfalse, 0, NULL);
-            } else if (i == PS3_BTN_IDX_CIRCLE && in_menu) {
-                Com_QueueEvent(0, SE_KEY, K_ESCAPE,
-                               cur ? qtrue : qfalse, 0, NULL);
-            } else {
-                Com_QueueEvent(0, SE_KEY, q3_key_map[i],
-                               cur ? qtrue : qfalse, 0, NULL);
-            }
+            PS3_SendButton(i, cur, in_menu);
 #endif
         }
         ps3_btn_prev[i] = cur;
@@ -959,6 +1008,7 @@ void PS3_Input_Frame(void)
         DC_SendSticks(0, sticks, in_menu);
 #else
         if (in_menu) {
+            PS3_SendAxes(s_axes_center);
             if (lx_raw != 0 || ly_raw != 0) {
                 float fx = (float)lx_raw / (float)STICK_RANGE;
                 float fy = (float)ly_raw / (float)STICK_RANGE;
@@ -985,27 +1035,8 @@ void PS3_Input_Frame(void)
             }
         } else {
             /* Scaled to Q3's +/-32K joystick axis range. */
-            int jlx = lx_raw * 256;
-            int jly = ly_raw * 256;
-            int jrx = rx_raw * 256;
-            int jry = ry_raw * 256;
-
-            if (jlx != ps3_axis_prev[0]) {
-                Com_QueueEvent(0, SE_JOYSTICK_AXIS, 0, jlx, 0, NULL);
-                ps3_axis_prev[0] = jlx;
-            }
-            if (jly != ps3_axis_prev[1]) {
-                Com_QueueEvent(0, SE_JOYSTICK_AXIS, 1, jly, 0, NULL);
-                ps3_axis_prev[1] = jly;
-            }
-            if (jrx != ps3_axis_prev[2]) {
-                Com_QueueEvent(0, SE_JOYSTICK_AXIS, 4, jrx, 0, NULL);
-                ps3_axis_prev[2] = jrx;
-            }
-            if (jry != ps3_axis_prev[3]) {
-                Com_QueueEvent(0, SE_JOYSTICK_AXIS, 3, jry, 0, NULL);
-                ps3_axis_prev[3] = jry;
-            }
+            int axes[4] = { lx_raw * 256, ly_raw * 256, rx_raw * 256, ry_raw * 256 };
+            PS3_SendAxes(axes);
         }
 #endif
     }

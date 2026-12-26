@@ -524,7 +524,7 @@ static int fn_8c0b3534(void *m, void *item, int down, int key)
         if (!g_8c5269d0 && g_8c5269c4) {
             if (g_8c5269bc < g_8c5269c4 - 1) {
                 if (g_8c5269bc != g_8c5269c0 + 7) {
-                    g_8c5269bc = g_8c5269c0 + 7;
+                    g_8c5269bc = MIN(g_8c5269c0 + 7, g_8c5269c4 - 1);
                 } else {
                     g_8c5269c0 += 7;
                     g_8c5269bc = g_8c5269c0 + 7;
